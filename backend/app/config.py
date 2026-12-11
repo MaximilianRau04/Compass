@@ -126,6 +126,9 @@ class Settings(BaseSettings):
     compass_url: str = ""
     # Bearer token of the local triage runner for /api/ingest/mail/*. Empty disables it.
     mail_triage_token: str = ""
+    # Bearer token for /api/ingest/brief, where other programs (e.g. a trading bot) save a brief.
+    # Empty disables it.
+    brief_token: str = ""
     # Microsoft 365 and Outlook.com mail (MAIL_AUTH_<NAME>=microsoft): the application id of your
     # own app registration in Microsoft Entra, and its tenant ("common" takes work, school and
     # personal accounts; a tenant id or "consumers" narrows it).

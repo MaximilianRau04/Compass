@@ -46,6 +46,14 @@ class BriefRead(BaseModel):
     updated_at: datetime
 
 
+class BriefCreate(BaseModel):
+    """A brief from another program; kind and body are checked by app.services.briefs."""
+
+    kind: str
+    body: str
+    title: str | None = None
+
+
 class NewsOverview(BaseModel):
     feeds: list[FeedStatus]
     trends: list[TrendRead]

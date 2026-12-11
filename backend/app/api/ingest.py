@@ -1,6 +1,7 @@
 """Endpoints for machines: the health bridges on the phone (the Android and iOS apps, Health Auto
-Export) and the local mail triage on the laptop. Not behind the basic auth (none can do the browser
-login); each needs its own bearer token instead (HEALTH_TOKEN, MAIL_TRIAGE_TOKEN)."""
+Export), the local mail triage on the laptop and programs that save a brief (e.g. a trading bot).
+Not behind the basic auth (none can do the browser login); each needs its own bearer token instead
+(HEALTH_TOKEN, MAIL_TRIAGE_TOKEN, BRIEF_TOKEN)."""
 
 import hmac
 from typing import Annotated
@@ -10,12 +11,15 @@ from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import SessionDep
+from app.api.news import brief_read
 from app.config import get_settings
 from app.ingestion import health_auto_export, healthconnect
 from app.mail.triage import TriageResult, sanitize
 from app.models.integrations import IntegrationState
 from app.schemas.health import AutoExportResult, IngestPayload, IngestResult, IngestStatus
 from app.schemas.mail import PendingMail, TriageUpload, TriageUploadResult
+from app.schemas.news import BriefCreate, BriefRead
+from app.services import briefs
 from app.services import mail as mail_service
 
 router = APIRouter(prefix="/ingest", tags=["ingest"])
@@ -44,6 +48,7 @@ def bearer_token(setting: str, variable: str | None = None):
 
 Authorized = bearer_token("ingest_health_token", "HEALTH_TOKEN")
 MailTriageAuthorized = bearer_token("mail_triage_token")
+BriefAuthorized = bearer_token("brief_token")
 
 
 # /healthconnect is the path before the iOS bridge; the installed Android apps still use it.
@@ -156,3 +161,14 @@ def mail_triage(data: TriageUpload, session: SessionDep):
     )
     session.commit()
     return result
+
+
+@router.post("/brief", response_model=BriefRead, dependencies=[BriefAuthorized])
+def save_brief(data: BriefCreate, session: SessionDep):
+    """Save today's text of a kind, as save_brief in the MCP does; saving again replaces it."""
+    try:
+        brief = briefs.save(session, data.kind, data.body, data.title, actor="api")
+    except briefs.BriefError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    session.commit()
+    return brief_read(brief)
