@@ -49,19 +49,19 @@ def pkce() -> tuple[str, str]:
     return verifier, challenge.rstrip(b"=").decode()
 
 
-def register(http) -> str:
+def register(http, auth: str = "none") -> dict:
     response = http.post(
         "/register",
         json={
             "redirect_uris": [REDIRECT],
             "client_name": "Claude Test",
-            "token_endpoint_auth_method": "none",
+            "token_endpoint_auth_method": auth,
             "grant_types": ["authorization_code", "refresh_token"],
             "response_types": ["code"],
         },
     )
     assert response.status_code == 201, response.text
-    return response.json()["client_id"]
+    return response.json()
 
 
 def start_authorization(http, client_id: str, challenge: str) -> str:
@@ -91,8 +91,9 @@ def login(http, request_id: str, password: str = "secret", action: str = "allow"
     )
 
 
-def get_tokens(http) -> dict:
-    client_id = register(http)
+def get_tokens(http, auth: str = "none") -> dict:
+    client = register(http, auth)
+    client_id, secret = client["client_id"], client.get("client_secret")
     verifier, challenge = pkce()
     request_id = start_authorization(http, client_id, challenge)
     response = login(http, request_id)
@@ -109,10 +110,17 @@ def get_tokens(http) -> dict:
             "client_id": client_id,
             "redirect_uri": REDIRECT,
             "resource": RESOURCE,
+            **({"client_secret": secret} if secret else {}),
         },
     )
     assert token.status_code == 200, token.text
-    return {**token.json(), "client_id": client_id, "code": params["code"][0], "verifier": verifier}
+    return {
+        **token.json(),
+        "client_id": client_id,
+        "client_secret": secret,
+        "code": params["code"][0],
+        "verifier": verifier,
+    }
 
 
 def call_mcp(http, access_token: str | None):
@@ -164,7 +172,7 @@ def test_revoke_all_tokens_logs_out_every_client(http):
 
 
 def test_wrong_password_and_lockout(http):
-    client_id = register(http)
+    client_id = register(http)["client_id"]
     request_id = start_authorization(http, client_id, pkce()[1])
     for _ in range(5):
         assert login(http, request_id, password="wrong").status_code == 401
@@ -176,7 +184,7 @@ def test_total_failures_lock_out_every_address(http, monkeypatch):
     # A new address on every try, so the limit per address never applies.
     addresses = iter(range(MAX_FAILURES_TOTAL + 1))
     monkeypatch.setattr("app.mcp.login._client_ip", lambda _: f"203.0.113.{next(addresses)}")
-    client_id = register(http)
+    client_id = register(http)["client_id"]
     request_id = start_authorization(http, client_id, pkce()[1])
     for _ in range(MAX_FAILURES_TOTAL):
         assert login(http, request_id, password="wrong").status_code == 401
@@ -184,7 +192,7 @@ def test_total_failures_lock_out_every_address(http, monkeypatch):
 
 
 def test_deny_redirects_with_error(http):
-    client_id = register(http)
+    client_id = register(http)["client_id"]
     request_id = start_authorization(http, client_id, pkce()[1])
     response = login(http, request_id, action="deny")
     assert response.status_code == 302
@@ -192,7 +200,7 @@ def test_deny_redirects_with_error(http):
 
 
 def test_login_page_cannot_be_framed(http):
-    client_id = register(http)
+    client_id = register(http)["client_id"]
     request_id = start_authorization(http, client_id, pkce()[1])
     page = http.get("/oauth/login", params={"request": request_id})
     assert page.status_code == 200
@@ -241,6 +249,27 @@ def test_refresh_rotates_tokens(http):
     assert reuse.status_code == 400
 
 
+def test_confidential_client_keeps_its_refresh_token(http):
+    tokens = get_tokens(http, auth="client_secret_post")
+    data = {
+        "grant_type": "refresh_token",
+        "refresh_token": tokens["refresh_token"],
+        "client_id": tokens["client_id"],
+        "client_secret": tokens["client_secret"],
+    }
+    first = http.post("/token", data=data)
+    assert first.status_code == 200, first.text
+    assert first.json()["refresh_token"] == tokens["refresh_token"]
+    # A runner with an older copy refreshes later: still works, and so do both access tokens.
+    second = http.post("/token", data=data)
+    assert second.status_code == 200, second.text
+    assert call_mcp(http, second.json()["access_token"]).status_code == 200
+    assert call_mcp(http, first.json()["access_token"]).status_code == 200
+    # Revoking still ends the whole grant.
+    assert revoke_all_tokens() == 4  # three access tokens and the refresh token
+    assert http.post("/token", data=data).status_code == 400
+
+
 def test_revoke(http):
     tokens = get_tokens(http)
     response = http.post(
@@ -257,7 +286,7 @@ def test_revoke(http):
 
 
 def test_token_for_other_resource_is_rejected(http):
-    client_id = register(http)
+    client_id = register(http)["client_id"]
     verifier, challenge = pkce()
     response = http.get(
         "/authorize",

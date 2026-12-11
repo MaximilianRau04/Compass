@@ -208,14 +208,18 @@ class CompassOAuthProvider:
         scopes: list[str],
         resource: str | None,
         subject: str | None,
+        grant_id: str | None = None,
+        refresh: str | None = None,
     ) -> OAuthToken:
-        grant_id = secrets.token_hex(16)
-        access, refresh = secrets.token_urlsafe(32), secrets.token_urlsafe(48)
+        """A new access token; with `refresh` given, one more for that grant and refresh token."""
+        grant_id = grant_id or secrets.token_hex(16)
+        access = secrets.token_urlsafe(32)
+        rows = [("access", access, self.access_ttl)]
+        if refresh is None:
+            refresh = secrets.token_urlsafe(48)
+            rows.append(("refresh", refresh, self.refresh_ttl))
         now = _now()
-        for kind, value, ttl in (
-            ("access", access, self.access_ttl),
-            ("refresh", refresh, self.refresh_ttl),
-        ):
+        for kind, value, ttl in rows:
             session.add(
                 TokenRow(
                     token_hash=_hash(value),
@@ -274,14 +278,27 @@ class CompassOAuthProvider:
                 row = self._load(session, refresh_token.token, "refresh")
                 if row is None:
                     raise TokenError("invalid_grant", "refresh token is not valid")
-                # Rotation: the old access and refresh token stop working.
-                session.execute(
-                    update(TokenRow).where(TokenRow.grant_id == row.grant_id).values(revoked=True)
-                )
                 granted = [s for s in scopes if s in row.scopes] if scopes else list(row.scopes)
-                return self._issue(
-                    session, row.client_id, granted, refresh_token.resource, refresh_token.subject
+                args = (
+                    session,
+                    row.client_id,
+                    granted,
+                    refresh_token.resource,
+                    refresh_token.subject,
                 )
+                if client.token_endpoint_auth_method == "none":
+                    # Public client: rotation, the old access and refresh token stop working.
+                    session.execute(
+                        update(TokenRow)
+                        .where(TokenRow.grant_id == row.grant_id)
+                        .values(revoked=True)
+                    )
+                    return self._issue(*args)
+                # Confidential client (claude.ai): the refresh token stays and its 30 days start
+                # again. Its runners share one sign-in and some refresh with an older copy;
+                # rotation answered those with invalid_grant and logged the user out every few days.
+                row.expires_at = _now() + timedelta(seconds=self.refresh_ttl)
+                return self._issue(*args, grant_id=row.grant_id, refresh=refresh_token.token)
 
         return await anyio.to_thread.run_sync(exchange)
 
