@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { checklist, toggled, withNewItem } from './checklist'
+import { checklist, prose, toggled, withItem, withoutItem, withProse } from './checklist'
 
 const NOTES = ['Before the weekend:', '- [x] get boxes', '- [ ] rent a van', '  * [X] indented\r', '- [ ]', '-[ ] no item', '- [] neither', 'The end'].join('\n')
 
@@ -30,10 +30,25 @@ describe('toggled', () => {
   })
 })
 
-describe('withNewItem', () => {
-  it('starts an item on a new last line', () => {
-    expect(withNewItem('')).toBe('- [ ] ')
-    expect(withNewItem('a')).toBe('a\n- [ ] ')
-    expect(withNewItem('a\n')).toBe('a\n- [ ] ')
+describe('prose and withProse', () => {
+  it('splits the free text from the items and puts it back without losing either', () => {
+    expect(prose(NOTES)).toBe(['Before the weekend:', '- [ ]', '-[ ] no item', '- [] neither', 'The end'].join('\n'))
+    const edited = withProse(NOTES, 'new text\n')
+    expect(checklist(edited).map((i) => i.text)).toEqual(['get boxes', 'rent a van', 'indented'])
+    expect(prose(edited)).toBe('new text\n')
+    expect(withProse('- [ ] a', '')).toBe('- [ ] a')
+    expect(withProse('old', 'new')).toBe('new')
+  })
+})
+
+describe('withItem and withoutItem', () => {
+  it('adds behind the last item, or at the end without items', () => {
+    expect(withItem('', 'x')).toBe('- [ ] x')
+    expect(withItem('a', 'x')).toBe('a\n- [ ] x')
+    expect(withItem('- [ ] a\ntext', 'x')).toBe('- [ ] a\n- [ ] x\ntext')
+  })
+
+  it('removes only that line', () => {
+    expect(withoutItem(NOTES, 2)).toBe(NOTES.replace('- [ ] rent a van\n', ''))
   })
 })

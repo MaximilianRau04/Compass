@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 
@@ -7,7 +7,7 @@ import { useNotes } from '../api/notes'
 import { useAreas, useTaskEvents, useTodayDate, useUpdateTask } from '../api/tasks'
 import type { Task, TaskPriority, TaskStatus, TaskUpdate } from '../api/types'
 import { useI18n } from '../i18n/context'
-import { checklist, toggled, withNewItem } from '../lib/checklist'
+import { checklist, prose, toggled, withItem, withoutItem, withProse } from '../lib/checklist'
 import { recurrenceLabel } from '../lib/format'
 import { button, overlay } from '../lib/ui'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -111,16 +111,18 @@ function TaskForm({ task, onClose, onRequestClose, onDirtyChange }: { task: Task
   const dirty = Object.keys(pending).length > 0
   useEffect(() => { onDirtyChange(dirty) }, [dirty, onDirtyChange])
   const items = checklist(draft.notes)
-  const notesField = useRef<HTMLTextAreaElement>(null)
-  const addItem = () => {
-    const next = withNewItem(draft.notes)
+  const [newItem, setNewItem] = useState('')
+  // Ticking, adding and removing items saves at once when no other draft edits exist.
+  const setItems = (next: string) => {
     set('notes', next)
-    // After the render that puts the new line into the field: type right behind "- [ ] ".
-    setTimeout(() => {
-      notesField.current?.focus()
-      notesField.current?.setSelectionRange(next.length, next.length)
-      notesField.current?.scrollTo({ top: notesField.current.scrollHeight })
-    })
+    if (!dirty) {
+      update.mutate({ id: task.id, data: { notes: next || null } }, { onSuccess: setSaved, onError: (error) => toast.error(error.message) })
+    }
+  }
+  const addItem = () => {
+    if (!newItem.trim()) return
+    setItems(withItem(draft.notes, newItem.trim()))
+    setNewItem('')
   }
 
   const save = (data: TaskUpdate, message: string, undo?: TaskUpdate) =>
@@ -259,37 +261,49 @@ function TaskForm({ task, onClose, onRequestClose, onDirtyChange }: { task: Task
         <label className={label} htmlFor="notes">
           {t('sheet.notes')}
         </label>
-        {/* Lines like "- [ ] rent a van" can be ticked here; saves immediately when no other draft edits exist. */}
-        {items.length > 0 && (
-          <ul className="mb-2" aria-label={t('sheet.checklist')}>
-            {items.map((item) => (
-              <li key={item.line}>
-                <label className="flex cursor-pointer items-start gap-2.5 py-1.5">
-                  <input
-                    type="checkbox"
-                    checked={item.done}
-                    onChange={() => {
-                      const next = toggled(draft.notes, item.line)
-                      set('notes', next)
-                      if (!dirty) {
-                        update.mutate(
-                          { id: task.id, data: { notes: next || null } },
-                          { onSuccess: setSaved, onError: (error) => toast.error(error.message) },
-                        )
-                      }
-                    }}
-                    className="mt-1 h-4 w-4 shrink-0 accent-brass"
-                  />
-                  <span className={['min-w-0 break-words leading-snug', item.done ? 'text-muted line-through' : ''].join(' ')}>{item.text}</span>
-                </label>
-              </li>
-            ))}
-          </ul>
-        )}
-        <textarea ref={notesField} id="notes" value={draft.notes} onChange={(e) => set('notes', e.target.value)} rows={3} maxLength={20_000} className={field} />
-        <button type="button" onClick={addItem} className="-mb-1.5 py-1.5 font-mono text-2xs text-brass hover:underline">
-          + {t('sheet.checklistAdd')}
-        </button>
+        {/* The notes stay one text: "- [ ] rent a van" lines show here as the checklist, the rest in the field below. */}
+        <ul className="mb-2" aria-label={t('sheet.checklist')}>
+          {items.map((item) => (
+            <li key={item.line} className="flex items-start gap-1">
+              <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 py-1.5">
+                <input
+                  type="checkbox"
+                  checked={item.done}
+                  onChange={() => setItems(toggled(draft.notes, item.line))}
+                  className="mt-1 h-4 w-4 shrink-0 accent-brass"
+                />
+                <span className={['min-w-0 break-words leading-snug', item.done ? 'text-muted line-through' : ''].join(' ')}>{item.text}</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => setItems(withoutItem(draft.notes, item.line))}
+                aria-label={t('sheet.checklistRemove', { text: item.text })}
+                className="px-2 py-1 text-muted hover:text-ink"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+          <li className="flex items-center gap-2.5 py-1">
+            <span aria-hidden className="h-4 w-4 shrink-0 rounded-sm border border-rule" />
+            <input
+              value={newItem}
+              onChange={(e) => setNewItem(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  addItem()
+                }
+              }}
+              onBlur={addItem}
+              placeholder={t('sheet.checklistAdd')}
+              aria-label={t('sheet.checklistAdd')}
+              enterKeyHint="done"
+              className="min-w-0 flex-1 bg-transparent py-0.5 placeholder:text-muted focus:outline-none"
+            />
+          </li>
+        </ul>
+        <textarea id="notes" value={prose(draft.notes)} onChange={(e) => set('notes', withProse(draft.notes, e.target.value))} rows={3} maxLength={20_000} className={field} />
       </div>
 
       {notes.data && notes.data.length > 0 && (

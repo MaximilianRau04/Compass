@@ -28,7 +28,31 @@ export function toggled(notes: string, line: number): string {
     .join('\n')
 }
 
-/** The notes with an empty item on a new last line, ready to be typed. */
-export function withNewItem(notes: string): string {
-  return `${notes}${notes === '' || notes.endsWith('\n') ? '' : '\n'}- [ ] `
+function isItem(text: string): boolean {
+  const match = ITEM.exec(text)
+  return !!match && !!match[4].trim()
+}
+
+/** The notes without their checklist lines: the text the user writes freely. */
+export function prose(notes: string): string {
+  return notes.split('\n').filter((text) => !isItem(text)).join('\n')
+}
+
+/** The notes with that free text in place of the old one, the checklist lines kept on top. */
+export function withProse(notes: string, text: string): string {
+  const items = notes.split('\n').filter(isItem)
+  return items.length ? [...items, ...(text ? [text] : [])].join('\n') : text
+}
+
+/** The notes with a new open item behind the last one, or on a new last line. */
+export function withItem(notes: string, text: string): string {
+  const lines = notes === '' ? [] : notes.split('\n')
+  const last = lines.findLastIndex(isItem)
+  lines.splice(last === -1 ? lines.length : last + 1, 0, `- [ ] ${text}`)
+  return lines.join('\n')
+}
+
+/** The notes without the item on that line. */
+export function withoutItem(notes: string, line: number): string {
+  return notes.split('\n').filter((_, i) => i !== line).join('\n')
 }
