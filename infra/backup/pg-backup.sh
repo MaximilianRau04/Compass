@@ -10,7 +10,7 @@ KEEP_DAYS="${COMPASS_BACKUP_KEEP_DAYS:-14}"
 COMPOSE=(docker compose --env-file .env -f infra/docker-compose.yml -f infra/docker-compose.prod.yml)
 # Status for the app (ops:backup); a failure there triggers the sync failure push.
 report() { "${COMPOSE[@]}" exec -T api python -m app.cli report-status ops:backup "$@" >/dev/null 2>&1 || true; }
-trap 'report --error "pg-backup.sh failed at line $LINENO"' ERR
+trap 'rm -f "${partial:-}"; report --error "pg-backup.sh failed at line $LINENO"' ERR
 
 mkdir -p "$BACKUP_DIR"
 stamp="$(date +%F_%H%M)"

@@ -507,7 +507,9 @@ remove the app from the home screen and install it again from the browser.
 
 A timer on the server checks `main` every two minutes. Once CI has pushed the images for the newest
 commit, it pulls the commit, writes a database dump, and restarts the changed containers. If CI fails, no
-images appear and the server stays on the old version. One-time setup:
+images appear and the server stays on the old version. A deploy that fails is tried again every two
+minutes, with one dump per commit, and shows up as `ops:deploy` among the sources that fail to sync.
+One-time setup:
 
 ```bash
 cd /opt/compass

@@ -31,4 +31,6 @@ dist/
 
 # Commit the server last deployed (infra/deploy/auto-deploy.sh)
 .deployed
+# Commit the dump before the deploy was written for (same script)
+.deploy-dumped
 compass-intro/

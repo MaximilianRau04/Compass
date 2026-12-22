@@ -31,12 +31,24 @@ for image in compass-api compass-web; do
   fi
 done
 
+# Status for the app (ops:deploy). The running API takes it; if that is the part that is down, a
+# one-off container of the new image does.
+report() {
+  "${COMPOSE[@]}" exec -T api python -m app.cli report-status ops:deploy "$@" >/dev/null 2>&1 \
+    || "${COMPOSE[@]}" run --rm --no-deps -T api python -m app.cli report-status ops:deploy "$@" >/dev/null 2>&1 \
+    || true
+}
+trap 'report --error "deploying ${target:0:7} failed at line $LINENO of auto-deploy.sh"' ERR
+
 echo "deploying ${target:0:7} (was ${running:0:7})"
 git merge --ff-only --quiet "$target"
 
-# A dump right before the new version starts, since the API runs migrations on start.
-if "${COMPOSE[@]}" ps --status running --services | grep -qx db; then
+# A dump right before the new version starts, since the API runs migrations on start. Only once per
+# commit: the timer retries a failing deploy every two minutes, and full dumps would fill the disk.
+if [[ "$(cat .deploy-dumped 2>/dev/null || true)" != "$target" ]] \
+  && "${COMPOSE[@]}" ps --status running --services | grep -qx db; then
   infra/backup/pg-backup.sh
+  echo "$target" >.deploy-dumped
 fi
 
 # A recreate that broke off (on this small VM a container can take too long to stop) leaves the
@@ -68,10 +80,11 @@ done
 if [[ "$ready" -ne 1 ]]; then
   echo "deploy failed: api did not become healthy after 60s" >&2
   "${COMPOSE[@]}" logs --tail=40 api >&2 || true
+  report --error "${target:0:7}: api did not become healthy"
   exit 1
 fi
 echo "$target" >.deployed
-"${COMPOSE[@]}" exec -T api python -m app.cli report-status ops:deploy >/dev/null 2>&1 || true
+report
 
 # Drop older Compass images; images still used by a container are skipped.
 docker images --format '{{.Repository}}:{{.Tag}}' --filter "reference=$REGISTRY/compass-*" \
