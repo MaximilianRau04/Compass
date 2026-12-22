@@ -50,7 +50,12 @@ export default defineConfig({
             ],
           },
         },
-        shortcuts: [{ name: 'New task', url: '/?new=1' }],
+        // In the manifest's language: a phone cannot switch it with the app.
+        shortcuts: [
+          { name: 'Neue Aufgabe', url: '/?new=1' },
+          { name: 'Training starten', url: '/training/log' },
+          { name: 'Tagebuch', url: '/journal' },
+        ],
       },
       workbox: {
         // Offline only the app shell; data always comes from the API.
