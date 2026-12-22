@@ -13,13 +13,14 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.models.habits import Habit, HabitCheck
+from app.models.health import DailyMetrics, SleepSession
 from app.models.journal import JournalEntry
 from app.models.nutrition import Goal
-from app.services import daily
+from app.services import health, nutrition
 from app.services.clock import local_today
 
 RULES = ("steps_goal", "protein_goal", "sleep_need", "journal")
-# Days looked back for the streak and the history.
+# Days of history handed out; a streak that fills them is followed further back.
 WINDOW = 60
 
 
@@ -57,24 +58,84 @@ def _goals_by_day(session: Session, days: list[date]) -> dict[date, dict[str, fl
     return out
 
 
-def _rule_met(
-    rule: str, row: daily.DayRow, goals: dict[str, float], journal_days: set[date]
-) -> bool:
-    if rule == "steps_goal":
-        return "steps" in goals and row.steps is not None and row.steps >= goals["steps"]
-    if rule == "protein_goal":
-        return (
-            "protein_g" in goals
-            and row.protein_g is not None
-            and row.protein_g >= goals["protein_g"]
-        )
-    if rule == "sleep_need":
-        need = get_settings().sleep_need_minutes
-        return row.asleep_minutes is not None and row.asleep_minutes >= need
+def _days_met(session: Session, rule: str, since: date, today: date) -> set[date]:
+    """The days on which the rule was met. A day without data is not."""
     if rule == "journal":
         # An entry exists only with mood, energy or text (see app.services.journal).
-        return row.date in journal_days
-    return False
+        return set(
+            session.scalars(
+                select(JournalEntry.local_date).where(
+                    JournalEntry.local_date >= since, JournalEntry.local_date <= today
+                )
+            )
+        )
+    if rule == "sleep_need":
+        nights = session.scalars(
+            select(SleepSession).where(
+                SleepSession.local_date >= since, SleepSession.local_date <= today
+            )
+        )
+        need = get_settings().sleep_need_minutes
+        return {n.local_date for n in health.main_nights(list(nights)) if n.asleep_minutes >= need}
+    if rule == "steps_goal":
+        values = {
+            m.local_date: m.steps
+            for m in session.scalars(
+                select(DailyMetrics).where(
+                    DailyMetrics.local_date >= since,
+                    DailyMetrics.local_date <= today,
+                    DailyMetrics.steps.is_not(None),
+                )
+            )
+        }
+    elif rule == "protein_goal":
+        values = {
+            d.date: round(d.protein_g)
+            for d in nutrition.days(session, since, today)
+            if d.protein_g is not None
+        }
+    else:
+        return set()
+    if not values:
+        return set()
+    goals = _goals_by_day(session, list(values))
+    metric = GOAL_RULES[rule]
+    return {
+        day for day, value in values.items() if metric in goals[day] and value >= goals[day][metric]
+    }
+
+
+def _days_ticked(session: Session, habit: Habit, since: date) -> set[date]:
+    return set(
+        session.scalars(
+            select(HabitCheck.local_date).where(
+                HabitCheck.habit_id == habit.id, HabitCheck.local_date >= since
+            )
+        )
+    )
+
+
+def _status(session: Session, habit: Habit, today: date) -> HabitStatus:
+    window = WINDOW
+    while True:
+        since = today - timedelta(days=window - 1)
+        if habit.rule:
+            met = _days_met(session, habit.rule, since, today)
+        else:
+            met = _days_ticked(session, habit, since)
+        streak = 0
+        while today - timedelta(days=streak + 1) in met:
+            streak += 1
+        if streak < window - 1:
+            break
+        window *= 4  # the streak fills the window: look further back
+    done_today = today in met
+    return HabitStatus(
+        habit=habit,
+        done_today=done_today,
+        streak=streak + done_today,
+        days=[today - timedelta(days=i) in met for i in reversed(range(WINDOW))],
+    )
 
 
 def active(session: Session) -> list[Habit]:
@@ -118,39 +179,4 @@ def check(session: Session, habit: Habit, day: date, done: bool) -> None:
 
 def statuses(session: Session, today: date | None = None) -> list[HabitStatus]:
     today = today or local_today()
-    since = today - timedelta(days=WINDOW - 1)
-    habits = active(session)
-    if not habits:
-        return []
-    rows = daily.daily_rows(session, WINDOW, today) if any(h.rule for h in habits) else []
-    checks = {
-        (c.habit_id, c.local_date)
-        for c in session.scalars(select(HabitCheck).where(HabitCheck.local_date >= since))
-    }
-    journal_days = set(
-        session.scalars(
-            select(JournalEntry.local_date).where(
-                JournalEntry.local_date >= since, JournalEntry.local_date <= today
-            )
-        )
-    )
-    goals = (
-        _goals_by_day(session, [r.date for r in rows])
-        if any(h.rule in GOAL_RULES for h in habits)
-        else {}
-    )
-    out = []
-    for h in habits:
-        if h.rule:
-            days = [_rule_met(h.rule, r, goals.get(r.date, {}), journal_days) for r in rows]
-        else:
-            days = [(h.id, since + timedelta(days=i)) in checks for i in range(WINDOW)]
-        streak = 0
-        for done in reversed(days[:-1]):
-            if not done:
-                break
-            streak += 1
-        if days[-1]:
-            streak += 1
-        out.append(HabitStatus(habit=h, done_today=days[-1], streak=streak, days=days))
-    return out
+    return [_status(session, habit, today) for habit in active(session)]

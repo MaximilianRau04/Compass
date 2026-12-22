@@ -2,8 +2,9 @@ from datetime import timedelta
 
 import pytest
 
+from app.models.health import DailyMetrics
 from app.services import habits, journal, nutrition
-from app.services.clock import local_today
+from app.services.clock import local_today, utc_now
 
 TODAY = local_today()
 
@@ -33,6 +34,24 @@ def test_rules_follow_the_data(session):
     with pytest.raises(habits.HabitError):
         habits.check(session, steps, TODAY, True)
     assert diary.rule == "journal"
+
+
+def test_a_streak_is_not_cut_at_the_history(session):
+    by_hand = habits.create(session, "Lesen")
+    habits.create(session, "Tagebuch", "journal")
+    steps = habits.create(session, "Schritte", "steps_goal")
+    nutrition.set_goal(session, "steps", 8000, TODAY - timedelta(days=100))
+    for i in range(100):
+        day = TODAY - timedelta(days=i)
+        habits.check(session, by_hand, day, True)
+        journal.save(session, day, mood=4)
+        session.add(
+            DailyMetrics(local_date=day, steps=9000 if i < 70 else 100, updated_at=utc_now())
+        )
+    session.flush()
+    found = {s.habit.name: s for s in habits.statuses(session, TODAY)}
+    assert [found[n].streak for n in ("Lesen", "Tagebuch", steps.name)] == [100, 100, 70]
+    assert all(len(s.days) == habits.WINDOW and all(s.days) for s in found.values())
 
 
 def test_unknown_rules_and_future_days_are_refused(session):
