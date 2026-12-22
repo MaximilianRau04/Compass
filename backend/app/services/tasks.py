@@ -6,7 +6,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from pydantic import ValidationError
-from sqlalchemy import Select, and_, func, or_, select
+from sqlalchemy import Select, and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.tasks import Area, Task, TaskEvent, TaskPriority, TaskSource, TaskStatus
@@ -108,7 +108,9 @@ def list_tasks(
         )
     if due_before is not None:
         stmt = stmt.where(Task.due_date <= due_before)
-    stmt = stmt.order_by(Task.updated_at.desc()).limit(limit)
+    # Open tasks first, so many done ones never push them past the limit (board view).
+    active_first = case((Task.status.in_(ACTIVE), 0), else_=1)
+    stmt = stmt.order_by(active_first, Task.updated_at.desc()).limit(limit)
     return _sorted(session.scalars(stmt).unique().all())
 
 

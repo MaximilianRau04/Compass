@@ -1,11 +1,11 @@
 from datetime import date, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.models.tasks import Task, TaskStatus
 from app.schemas.tasks import TaskCreate
 from app.services import tasks
-from app.services.clock import local_today
+from app.services.clock import local_today, utc_now
 
 
 def today() -> date:
@@ -225,6 +225,15 @@ def test_filters(client):
     assert [t["id"] for t in client.get("/api/tasks", params={"q": "vorlesung"}).json()] == [
         a["id"]
     ]
+
+
+def test_done_tasks_never_push_open_ones_past_the_limit(session):
+    old = tasks.create_task(session, TaskCreate(title="lange offen"))
+    session.execute(update(Task).values(updated_at=utc_now() - timedelta(days=365)))
+    for i in range(3):
+        tasks.create_task(session, TaskCreate(title=f"erledigt {i}", status=TaskStatus.done))
+    found = tasks.list_tasks(session, status=[TaskStatus.open, TaskStatus.done], limit=2)
+    assert old.id in [t.id for t in found]
 
 
 def test_no_delete_endpoint(client):
