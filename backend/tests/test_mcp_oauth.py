@@ -2,17 +2,20 @@ import base64
 import hashlib
 import secrets
 from contextlib import nullcontext
+from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qs, urlparse
 
 import bcrypt
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select, update
 
 from app.config import get_settings
 from app.mcp import db as mcp_db
 from app.mcp.app import app
 from app.mcp.login import MAX_FAILURES_TOTAL, reset_failures
 from app.mcp.oauth import revoke_all_tokens
+from app.models.oauth import OAuthToken
 
 BASE = "http://localhost:8001"
 RESOURCE = f"{BASE}/mcp"
@@ -249,7 +252,7 @@ def test_refresh_rotates_tokens(http):
     assert reuse.status_code == 400
 
 
-def test_confidential_client_keeps_its_refresh_token(http):
+def test_confidential_client_keeps_its_refresh_token(http, session):
     tokens = get_tokens(http, auth="client_secret_post")
     data = {
         "grant_type": "refresh_token",
@@ -265,8 +268,17 @@ def test_confidential_client_keeps_its_refresh_token(http):
     assert second.status_code == 200, second.text
     assert call_mcp(http, second.json()["access_token"]).status_code == 200
     assert call_mcp(http, first.json()["access_token"]).status_code == 200
+    # The next refresh clears out access tokens that have expired by then.
+    session.execute(
+        update(OAuthToken)
+        .where(OAuthToken.kind == "access")
+        .values(expires_at=datetime.now(UTC) - timedelta(minutes=1))
+    )
+    assert http.post("/token", data=data).status_code == 200
+    kinds = session.scalars(select(OAuthToken.kind).order_by(OAuthToken.kind)).all()
+    assert kinds == ["access", "refresh"]
     # Revoking still ends the whole grant.
-    assert revoke_all_tokens() == 4  # three access tokens and the refresh token
+    assert revoke_all_tokens() == 2
     assert http.post("/token", data=data).status_code == 400
 
 

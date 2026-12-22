@@ -219,6 +219,8 @@ class CompassOAuthProvider:
             refresh = secrets.token_urlsafe(48)
             rows.append(("refresh", refresh, self.refresh_ttl))
         now = _now()
+        # Every refresh adds an access token, so clear out the expired ones here.
+        session.execute(delete(TokenRow).where(TokenRow.expires_at < now))
         for kind, value, ttl in rows:
             session.add(
                 TokenRow(
