@@ -32,6 +32,9 @@ TEXT: dict[str, dict[str, str]] = {
         "push.sync.silent.title": "No health data",
         "push.sync.silent.body": "The phone has sent nothing for {hours} h. Check the bridge app "
         "and its battery settings.",
+        "push.sync.backup.title": "No new backup",
+        "push.sync.backup.body": "The last database backup is {hours} h old. Check "
+        "compass-backup.timer on the server.",
         "push.test": "Notifications work.",
         # Mail
         "news.short": "Short",
@@ -105,6 +108,9 @@ TEXT: dict[str, dict[str, str]] = {
         "push.sync.silent.title": "Keine Gesundheitsdaten",
         "push.sync.silent.body": "Das Handy hat seit {hours} h nichts geschickt. Bridge-App und "
         "Akku-Einstellungen prüfen.",
+        "push.sync.backup.title": "Kein neues Backup",
+        "push.sync.backup.body": "Das letzte Datenbank-Backup ist {hours} h alt. Auf dem Server "
+        "compass-backup.timer prüfen.",
         "push.test": "Benachrichtigungen funktionieren.",
         "news.short": "Kurz",
         "mail.no_subject": "(kein Betreff)",

@@ -53,7 +53,7 @@ The screenshots show made-up data.
 - **Export:** everything Compass stores as a zip with one JSON file per table, under Settings or
   `/api/export`; sign-ins, tokens and raw health records stay out.
 - **Push notifications** to the installed PWA: bedtime, deadlines, resting heart rate, bank access,
-  and sources that keep failing or a health bridge that went silent.
+  sources that keep failing, a health bridge that went silent and nightly backups that stopped.
 - **MCP server** for AI assistants, with OAuth: your assistant can read everything above, plan your week
   and write briefs that show up on the dashboard.
 

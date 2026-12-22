@@ -282,6 +282,18 @@ def test_a_silent_health_bridge_is_reported(session, sent, monkeypatch):
     assert "13 h" in sent[-1][1].body
 
 
+def test_a_backup_that_stopped_running_is_reported_once(session, sent):
+    device(session)
+    now = at(TODAY, "12:00")
+    failing_state(session, "ops:backup", now - timedelta(hours=33), error=None)
+    assert notify.check_sync(session, now) == 0
+    now += timedelta(hours=4)
+    assert notify.check_sync(session, now) == 1
+    assert sent[-1][1].title == "No new backup"
+    assert "37 h" in sent[-1][1].body
+    assert notify.check_sync(session, now + timedelta(minutes=5)) == 0
+
+
 def test_no_sync_alerts_in_the_quiet_hours(session, sent):
     device(session)
     now = at(TODAY, "23:30")

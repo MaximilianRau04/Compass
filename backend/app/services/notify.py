@@ -12,7 +12,8 @@
 - weekly: the weekly review, sent by the worker right after saving it (see weekly_review).
 - finance: a bank consent ends within 7 days (approve it again on the finance page).
 - sync: a calendar, mailbox, news feed or bank that has failed for SYNC_ALERT_HOURS, once per
-  failure streak, and a health bridge that sent nothing for HEALTH_SILENT_HOURS.
+  failure streak, a health bridge that sent nothing for HEALTH_SILENT_HOURS, and a nightly
+  database backup that has not reported a new dump for BACKUP_SILENT.
 
 Nothing but the bedtime reminder goes out in the quiet hours (PUSH_QUIET_START to _END); the
 others wait until the quiet hours are over.
@@ -36,6 +37,8 @@ log = logging.getLogger("compass.notify")
 
 DEADLINE_AHEAD = timedelta(hours=24)
 RESTING_EVERY = timedelta(days=3)
+# The backup runs every night; this leaves a missed one time to catch up.
+BACKUP_SILENT = timedelta(hours=36)
 # Sources the worker fetches by itself, plus ops:* status reported by backup/deploy scripts.
 SYNC_SOURCES = ("calendar:", "mail:", "news:", "ops:")
 
@@ -277,6 +280,23 @@ def check_sync(session: Session, now: datetime) -> int:
                     body=t("push.sync.failed.body", hours=s.sync_alert_hours, error=error)[:500],
                     url="/settings",
                     tag=f"sync-{source}",
+                    ttl=12 * 3600,
+                ),
+            )
+        # A timer that stopped reports no error. Without any report yet, backups are not set up.
+        backup = session.get(IntegrationState, "ops:backup")
+        last = backup.last_success_at if backup and not backup.last_error else None
+        if last is not None and now - last >= BACKUP_SILENT:
+            hours = int((now - last).total_seconds() // 3600)
+            sent += push.send(
+                session,
+                "sync",
+                f"sync:backup-silent:{last.isoformat()}",
+                push.Message(
+                    title=t("push.sync.backup.title"),
+                    body=t("push.sync.backup.body", hours=hours),
+                    url="/settings",
+                    tag="sync-backup",
                     ttl=12 * 3600,
                 ),
             )
