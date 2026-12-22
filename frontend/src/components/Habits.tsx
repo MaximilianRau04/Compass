@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 
 import { type Habit, type HabitRule, useArchiveHabit, useCheckHabit, useCreateHabit, useHabits } from '../api/habits'
 import { useI18n } from '../i18n/context'
+import { addDays } from '../lib/format'
 import { button } from '../lib/ui'
 import { ConfirmDialog } from './ConfirmDialog'
 import { SectionLabel } from './Layout'
@@ -16,6 +17,20 @@ function Row({ habit, today }: { habit: Habit; today: string }) {
   const archive = useArchiveHabit()
   const [confirm, setConfirm] = useState(false)
   const manual = habit.rule === null
+  const yesterday = addDays(today, -1)
+  const onError = (error: Error) => toast.error(error.message)
+  // Forgotten last night: one tap makes up for it, the toast takes it back.
+  const tickYesterday = () =>
+    check.mutate(
+      { id: habit.id, day: yesterday, done: true },
+      {
+        onSuccess: () =>
+          toast(t('habits.yesterdayDone', { name: habit.name }), {
+            action: { label: t('task.undo'), onClick: () => check.mutate({ id: habit.id, day: yesterday, done: false }, { onError }) },
+          }),
+        onError,
+      },
+    )
   const ruleText = habit.rule ? t(`habits.rule.${habit.rule}`) : undefined
   return (
     <li className="flex items-center gap-3 py-2">
@@ -25,7 +40,7 @@ function Row({ habit, today }: { habit: Habit; today: string }) {
         aria-pressed={habit.done_today}
         aria-label={t(habit.done_today ? 'habits.untick' : 'habits.tick', { name: habit.name })}
         title={ruleText}
-        onClick={() => check.mutate({ id: habit.id, day: today, done: !habit.done_today }, { onError: (error) => toast.error(error.message) })}
+        onClick={() => check.mutate({ id: habit.id, day: today, done: !habit.done_today }, { onError })}
         className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border-[1.5px] ${habit.done_today ? 'border-sea bg-sea text-paper' : 'border-muted/60'} ${manual ? 'hover:border-ink' : 'cursor-default'}`}
       >
         {habit.done_today && '✓'}
@@ -34,6 +49,17 @@ function Row({ habit, today }: { habit: Habit; today: string }) {
         {habit.name}
         {ruleText && <span className="block font-mono text-2xs text-muted">{ruleText}</span>}
       </span>
+      {manual && !habit.days.at(-2) && (
+        <button
+          type="button"
+          disabled={check.isPending}
+          onClick={tickYesterday}
+          aria-label={t('habits.tickYesterday', { name: habit.name })}
+          className="py-1 font-mono text-2xs text-brass hover:underline"
+        >
+          {t('habits.yesterday')}
+        </button>
+      )}
       <span className="font-mono text-2xs text-muted" aria-label={t('habits.streak', { n: habit.streak })}>
         {habit.streak > 0 ? `${habit.streak} ↯` : ''}
       </span>
