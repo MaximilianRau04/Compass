@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { checklist, prose, toggled, withItem, withoutItem, withProse } from './checklist'
+import { checklist, merged, prose, toggled, withItem, withoutItem, withProse } from './checklist'
 
 const NOTES = ['Before the weekend:', '- [x] get boxes', '- [ ] rent a van', '  * [X] indented\r', '- [ ]', '-[ ] no item', '- [] neither', 'The end'].join('\n')
 
@@ -50,5 +50,15 @@ describe('withItem and withoutItem', () => {
 
   it('removes only that line', () => {
     expect(withoutItem(NOTES, 2)).toBe(NOTES.replace('- [ ] rent a van\n', ''))
+  })
+})
+
+describe('merged', () => {
+  it('keeps a paragraph added elsewhere and gives up on other changes', () => {
+    expect(merged('- [ ] a', '- [x] a', '- [ ] a')).toBe('- [x] a')
+    expect(merged('- [ ] a\n', '- [x] a\n', '- [ ] a\n\n2026-12-22: half done')).toBe('- [x] a\n\n2026-12-22: half done')
+    expect(merged('', '- [ ] a', '2026-12-22: started')).toBe('- [ ] a\n\n2026-12-22: started')
+    expect(merged('- [ ] a', '- [x] a', '- [ ] b')).toBeNull()
+    expect(merged('ab', 'x', 'abc')).toBeNull()
   })
 })

@@ -56,3 +56,15 @@ export function withItem(notes: string, text: string): string {
 export function withoutItem(notes: string, line: number): string {
   return notes.split('\n').filter((_, i) => i !== line).join('\n')
 }
+
+/**
+ * `mine`, edited from `base`, with what was added at the end of the notes elsewhere meanwhile (an
+ * assistant's add_task_note while the sheet is open). Null when they changed in another way.
+ */
+export function merged(base: string, mine: string, theirs: string): string | null {
+  if (theirs === base) return mine
+  const start = base.trimEnd()
+  const added = theirs.slice(start.length)
+  if (!theirs.startsWith(start) || (start && !added.startsWith('\n'))) return null
+  return [mine.trimEnd(), added.trim()].filter(Boolean).join('\n\n')
+}

@@ -1,13 +1,13 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 
 import { useNotes } from '../api/notes'
-import { useAreas, useTaskEvents, useTodayDate, useUpdateTask } from '../api/tasks'
+import { fetchTask, useAreas, useTaskEvents, useTodayDate, useUpdateTask } from '../api/tasks'
 import type { Task, TaskPriority, TaskStatus, TaskUpdate } from '../api/types'
 import { useI18n } from '../i18n/context'
-import { checklist, prose, toggled, withItem, withoutItem, withProse } from '../lib/checklist'
+import { checklist, merged, prose, toggled, withItem, withoutItem, withProse } from '../lib/checklist'
 import { recurrenceLabel } from '../lib/format'
 import { button, overlay } from '../lib/ui'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -105,19 +105,43 @@ function TaskForm({ task, onClose, onRequestClose, onDirtyChange }: { task: Task
   const update = useUpdateTask()
   const today = useTodayDate()
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }))
-  // Checklist ticks save on their own; compare against that answer, since `task` may be a stale copy.
-  const [saved, setSaved] = useState<Task | null>(null)
-  const pending = changes(saved ?? task, draft)
+  // What the draft is compared against: the task when the sheet opened, plus what it saved since.
+  // Not `task`: a refetch brings in changes made elsewhere, which would then look like own edits.
+  const [saved, setSaved] = useState(task)
+  const pending = changes(saved, draft)
   const dirty = Object.keys(pending).length > 0
   useEffect(() => { onDirtyChange(dirty) }, [dirty, onDirtyChange])
   const items = checklist(draft.notes)
   const [newItem, setNewItem] = useState('')
+  // One save after the other: two quick ticks must not overtake each other.
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
+  const savedNotes = useRef(task.notes ?? '')
+  const persist = (data: TaskUpdate): Promise<unknown> => {
+    const run = queue.current.then(async () => {
+      if (data.notes === undefined) return update.mutateAsync({ id: task.id, data })
+      const mine = data.notes ?? ''
+      const notes = merged(savedNotes.current, mine, (await fetchTask(task.id)).notes ?? '')
+      if (notes === null) throw new Error(t('sheet.notesChanged'))
+      await update.mutateAsync({ id: task.id, data: { ...data, notes: notes || null } })
+      savedNotes.current = mine
+    })
+    queue.current = run.catch(() => {})
+    return run
+  }
   // Ticking, adding and removing items saves at once when no other draft edits exist.
+  const itemSaves = useRef(0)
   const setItems = (next: string) => {
     set('notes', next)
-    if (!dirty) {
-      update.mutate({ id: task.id, data: { notes: next || null } }, { onSuccess: setSaved, onError: (error) => toast.error(error.message) })
-    }
+    if (dirty) return
+    // Counts as saved right away, so the next tick saves too instead of waiting for the button.
+    setSaved((s) => ({ ...s, notes: next || null }))
+    itemSaves.current++
+    void persist({ notes: next || null })
+      .catch((error: Error) => toast.error(error.message))
+      .finally(() => {
+        itemSaves.current--
+        if (itemSaves.current === 0) setSaved((s) => ({ ...s, notes: savedNotes.current || null }))
+      })
   }
   const addItem = () => {
     if (!newItem.trim()) return
@@ -126,17 +150,14 @@ function TaskForm({ task, onClose, onRequestClose, onDirtyChange }: { task: Task
   }
 
   const save = (data: TaskUpdate, message: string, undo?: TaskUpdate) =>
-    update.mutate(
-      { id: task.id, data },
-      {
-        onSuccess: () => {
-          // Discarding is one tap; the toast can take it back.
-          if (undo) toast(message, { action: { label: t('sheet.undo'), onClick: () => update.mutate({ id: task.id, data: undo }) } })
-          else toast.success(message)
-          onClose()
-        },
-        onError: (error) => toast.error(error.message),
+    void persist(data).then(
+      () => {
+        // Discarding is one tap; the toast can take it back.
+        if (undo) toast(message, { action: { label: t('sheet.undo'), onClick: () => update.mutate({ id: task.id, data: undo }) } })
+        else toast.success(message)
+        onClose()
       },
+      (error: Error) => toast.error(error.message),
     )
 
   const recurrenceOptions = RECURRENCE_PRESETS.includes(draft.recurrence)

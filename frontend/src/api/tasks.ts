@@ -41,6 +41,9 @@ export function useTasks(filters: TaskFilters) {
   })
 }
 
+/** The task as it is on the server right now, past the cache. */
+export const fetchTask = (id: number) => api<Task>(`/tasks/${id}`)
+
 export function useAreas() {
   return useQuery({ queryKey: keys.areas, queryFn: () => api<Area[]>('/areas'), staleTime: 5 * 60_000 })
 }
