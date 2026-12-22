@@ -1,5 +1,10 @@
 from datetime import date, timedelta
 
+from sqlalchemy import select
+
+from app.models.tasks import Task, TaskStatus
+from app.schemas.tasks import TaskCreate
+from app.services import tasks
 from app.services.clock import local_today
 
 
@@ -118,6 +123,49 @@ def test_completing_recurring_task_creates_next_instance_once(client):
     client.post(f"/api/tasks/{task['id']}/reopen")
     client.post(f"/api/tasks/{task['id']}/complete")
     assert len(client.get("/api/tasks").json()) == 1
+
+
+def test_the_next_instance_starts_with_a_fresh_checklist(client):
+    notes = (
+        "- [x] Bad\n  * [X] Küche\n- [ ] Flur\n\nMittel im Schrank\n\n"
+        "2026-12-01: Bad dauert\n- [x] Keller"
+    )
+    task = create(client, notes=notes, due_date=today().isoformat(), recurrence="FREQ=WEEKLY")
+    client.post(f"/api/tasks/{task['id']}/complete")
+    [follow_up] = client.get("/api/tasks").json()
+    assert follow_up["notes"] == (
+        "- [ ] Bad\n  * [ ] Küche\n- [ ] Flur\n\nMittel im Schrank\n\n- [ ] Keller"
+    )
+    assert client.get(f"/api/tasks/{task['id']}").json()["notes"] == notes
+
+
+def test_reopening_takes_back_an_untouched_follow_up(client):
+    task = create(client, due_date=today().isoformat(), recurrence="FREQ=DAILY")
+    client.post(f"/api/tasks/{task['id']}/complete")
+    client.post(f"/api/tasks/{task['id']}/reopen")
+    assert [t["id"] for t in client.get("/api/tasks").json()] == [task["id"]]
+
+    # One that was edited meanwhile stays, and completing again adds no second one.
+    client.post(f"/api/tasks/{task['id']}/complete")
+    [follow_up] = client.get("/api/tasks").json()
+    client.patch(f"/api/tasks/{follow_up['id']}", json={"notes": "schon angefangen"})
+    client.post(f"/api/tasks/{task['id']}/reopen")
+    assert len(client.get("/api/tasks").json()) == 2
+    client.post(f"/api/tasks/{task['id']}/complete")
+    assert [t["id"] for t in client.get("/api/tasks").json()] == [follow_up["id"]]
+
+
+def test_a_monthly_task_on_the_31st_comes_back_to_it(session, monkeypatch):
+    monkeypatch.setattr(tasks, "local_today", lambda: date(2026, 1, 1))
+    task = tasks.create_task(
+        session, TaskCreate(title="Miete", due_date=date(2026, 1, 31), recurrence="FREQ=MONTHLY")
+    )
+    days = []
+    for _ in range(4):
+        tasks.set_status(session, task, TaskStatus.done)
+        task = session.scalar(select(Task).where(Task.recurrence_parent_id == task.id))
+        days.append(task.due_date)
+    assert days == [date(2026, 2, 28), date(2026, 3, 31), date(2026, 4, 30), date(2026, 5, 31)]
 
 
 def test_recurrence_keeps_offset_between_scheduled_and_due(client):

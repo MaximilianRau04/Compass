@@ -18,10 +18,18 @@ def test_completed_late_skips_to_today_or_later():
     )
 
 
-def test_monthly_end_of_month():
-    assert next_occurrence("FREQ=MONTHLY", date(2026, 1, 31), date(2026, 1, 31)) == date(
-        2026, 3, 31
-    )
+def test_monthly_end_of_month_takes_the_last_day_of_a_short_month():
+    jan, feb = date(2026, 1, 31), date(2026, 2, 28)
+    assert next_occurrence("FREQ=MONTHLY", jan, jan) == feb
+    # The series was meant for the 31st (or the 30th), the 28th was only the end of February.
+    assert next_occurrence("FREQ=MONTHLY", feb, feb, 31) == date(2026, 3, 31)
+    assert next_occurrence("FREQ=MONTHLY", feb, feb, 30) == date(2026, 3, 30)
+    assert next_occurrence("FREQ=MONTHLY", feb, feb) == date(2026, 3, 28)
+    assert next_occurrence("FREQ=MONTHLY;INTERVAL=2", jan, jan) == date(2026, 3, 31)
+    # Completed months late: the first one from today on.
+    assert next_occurrence("FREQ=MONTHLY", jan, date(2026, 4, 2)) == date(2026, 4, 30)
+    # A rule that names its days is left alone.
+    assert next_occurrence("FREQ=MONTHLY;BYMONTHDAY=31", jan, jan) == date(2026, 3, 31)
 
 
 def test_validate_rejects_garbage():

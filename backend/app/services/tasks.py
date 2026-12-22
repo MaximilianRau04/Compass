@@ -1,5 +1,6 @@
 """Task logic shared by the REST API and (later) the MCP server."""
 
+import re
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
 from typing import Any
@@ -13,7 +14,7 @@ from app.schemas.tasks import MAX_NOTES, QuickAddPreview, TaskCreate, TaskUpdate
 from app.services.calendar import events_between
 from app.services.clock import local_today, local_tz, utc_now
 from app.services.quick_add import parse_quick_add
-from app.services.recurrence import next_occurrence
+from app.services.recurrence import is_month_end, next_occurrence
 
 ACTIVE = (TaskStatus.open, TaskStatus.in_progress)
 PRIORITY_RANK = {
@@ -288,6 +289,8 @@ def set_status(
         _spawn_next(session, task, actor)
     else:
         task.completed_at = None
+        if previous == TaskStatus.done and status in ACTIVE:
+            _drop_untouched_next(session, task)
         type_ = {TaskStatus.cancelled: "cancelled"}.get(status, "reopened")
         if previous in ACTIVE and status in ACTIVE:
             type_ = "status_changed"
@@ -295,6 +298,51 @@ def set_status(
         _event(session, task, type_, actor, payload)
     session.flush()
     return task
+
+
+# A paragraph append_note wrote, a checklist line, and the mark of a ticked one.
+DATED = re.compile(r"\d{4}-\d{2}-\d{2}: ")
+ITEM = re.compile(r"[ \t]*[-*] \[[ xX]\]")
+TICKED = re.compile(r"^([ \t]*[-*] \[)[xX]\]", re.MULTILINE)
+
+
+def _notes_for_next(notes: str | None) -> str | None:
+    """The notes of a repeating task for its next instance: the checklist unticked, and without
+    the dated entries, which stay with the instance they are about."""
+    kept = []
+    for paragraph in (notes or "").split("\n\n"):
+        if DATED.match(paragraph):
+            paragraph = "\n".join(line for line in paragraph.split("\n") if ITEM.match(line))
+            if not paragraph:
+                continue
+        kept.append(paragraph)
+    return TICKED.sub(r"\1 ]", "\n\n".join(kept)) or None
+
+
+def _drop_untouched_next(session: Session, task: Task) -> None:
+    """The completion is taken back, so its follow-up goes too, unless somebody already worked
+    with it (any event besides its creation). Completing the task again creates it anew."""
+    follow_ups = session.scalars(select(Task).where(Task.recurrence_parent_id == task.id)).unique()
+    for follow_up in follow_ups:
+        if all(event.type == "created" for event in follow_up.events):
+            session.delete(follow_up)
+
+
+def _anchor(task: Task) -> date | None:
+    return task.scheduled_date or task.due_date
+
+
+def _month_day(session: Session, task: Task) -> int | None:
+    """The day of the month a series is meant for. The end of a short month may stand for a later
+    day, which the instances before it still know."""
+    day = 0
+    current: Task | None = task
+    while current is not None and (anchor := _anchor(current)):
+        day = max(day, anchor.day)
+        if day == 31 or not is_month_end(anchor) or current.recurrence_parent_id is None:
+            break
+        current = session.get(Task, current.recurrence_parent_id)
+    return day or None
 
 
 def _spawn_next(session: Session, task: Task, actor: str) -> Task | None:
@@ -309,15 +357,15 @@ def _spawn_next(session: Session, task: Task, actor: str) -> Task | None:
         return None
 
     today = local_today()
-    anchor = task.scheduled_date or task.due_date or today
-    nxt = next_occurrence(task.recurrence, anchor, today)
+    anchor = _anchor(task) or today
+    nxt = next_occurrence(task.recurrence, anchor, today, _month_day(session, task))
     if nxt is None:
         return None
     shift = nxt - anchor
 
     follow_up = Task(
         title=task.title,
-        notes=task.notes,
+        notes=_notes_for_next(task.notes),
         area_id=task.area_id,
         tags=list(task.tags),
         priority=task.priority,
