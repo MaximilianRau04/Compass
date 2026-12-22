@@ -14,6 +14,7 @@ export function TaskItem({
   today,
   onOpen,
   draggable = false,
+  onTag,
   children,
 }: {
   task: Task
@@ -21,6 +22,8 @@ export function TaskItem({
   onOpen: (task: Task) => void
   /** Can be dragged onto a board column; the task id travels as DRAG_TYPE. */
   draggable?: boolean
+  /** Makes the tags buttons, e.g. to filter the list by one. */
+  onTag?: (tag: string) => void
   children?: React.ReactNode
 }) {
   const toggle = useToggleDone()
@@ -119,12 +122,19 @@ export function TaskItem({
               ✓ {stepsDone}/{steps.length}
             </span>
           )}
-          {task.tags.map((tag) => (
-            <span key={tag}>#{tag}</span>
-          ))}
+          {!onTag && task.tags.map((tag) => <span key={tag}>#{tag}</span>)}
           {sourceLabel && <span className="uppercase">{sourceLabel}</span>}
         </span>
       </button>
+      {onTag && task.tags.length > 0 && (
+        <span className="flex flex-wrap gap-x-3 font-mono text-2xs text-muted">
+          {task.tags.map((tag) => (
+            <button key={tag} type="button" onClick={() => onTag(tag)} aria-label={t('tasks.filterTag', { tag })} className="py-1 hover:text-brass hover:underline">
+              #{tag}
+            </button>
+          ))}
+        </span>
+      )}
       {children}
       </div>
     </li>

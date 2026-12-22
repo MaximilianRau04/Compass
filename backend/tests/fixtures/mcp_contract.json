@@ -4301,7 +4301,7 @@
        }
       ],
       "default": null,
-      "description": "Text search in title and notes",
+      "description": "Text search in title, notes and tags; \"#tag\" for a tag only",
       "title": "Query"
      },
      "status": {

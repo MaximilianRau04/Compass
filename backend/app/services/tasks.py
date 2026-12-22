@@ -103,9 +103,17 @@ def list_tasks(
         stmt = stmt.where(Task.area_id == area_id)
     if query:
         like = contains(query)
-        stmt = stmt.where(
-            or_(Task.title.ilike(like, escape="\\"), Task.notes.ilike(like, escape="\\"))
-        )
+        tags = " " + func.array_to_string(Task.tags, " ")
+        if query.startswith("#"):  # only tasks with a tag that starts like this
+            stmt = stmt.where(tags.ilike(contains(" " + query[1:]), escape="\\"))
+        else:
+            stmt = stmt.where(
+                or_(
+                    Task.title.ilike(like, escape="\\"),
+                    Task.notes.ilike(like, escape="\\"),
+                    tags.ilike(like, escape="\\"),
+                )
+            )
     if due_before is not None:
         stmt = stmt.where(Task.due_date <= due_before)
     # Open tasks first, so many done ones never push them past the limit (board view).

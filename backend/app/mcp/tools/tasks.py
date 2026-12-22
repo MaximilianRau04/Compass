@@ -83,7 +83,9 @@ def list_tasks(
         list[StatusName] | None, Field(description="Default: open and in_progress")
     ] = None,
     area: Annotated[str | None, Field(description="Area slug, see list_areas")] = None,
-    query: Annotated[str | None, Field(description="Text search in title and notes")] = None,
+    query: Annotated[
+        str | None, Field(description='Text search in title, notes and tags; "#tag" for a tag only')
+    ] = None,
     limit: Annotated[int, Field(ge=1, le=200)] = 50,
 ) -> TaskList:
     """List tasks, sorted by date and priority. Filter by status, area or text."""

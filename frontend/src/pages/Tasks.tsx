@@ -85,6 +85,7 @@ export function TasksPage() {
   const list = tasks.data ?? []
   const openTask = openId === null ? null : (list.find((task) => task.id === openId) ?? null)
   const setOpen = (task: Task) => setOpenId(task.id)
+  const filterTag = (tag: string) => setQ(`#${tag}`)
 
   // The calendar used to be a view of this page; old links and bookmarks still lead there.
   if (params.get('ansicht') === 'kalender') return <Navigate to="/calendar" replace />
@@ -158,7 +159,7 @@ export function TasksPage() {
                 </SectionLabel>
                 <ul className="divide-y divide-rule/60">
                   {items.map((task) => (
-                    <TaskItem key={task.id} task={task} today={today} onOpen={setOpen}>
+                    <TaskItem key={task.id} task={task} today={today} onOpen={setOpen} onTag={filterTag}>
                       {isLeftBehind(task, today) && <MoveTask task={task} today={today} targets={['today', 'tomorrow']} />}
                     </TaskItem>
                   ))}
@@ -176,7 +177,7 @@ export function TasksPage() {
               <SectionLabel count={items.length}>{relativeDay(day, today, t, locale)}</SectionLabel>
               <ul className="divide-y divide-rule/60">
                 {items.map((task) => (
-                  <TaskItem key={task.id} task={task} today={today} onOpen={setOpen} />
+                  <TaskItem key={task.id} task={task} today={today} onOpen={setOpen} onTag={filterTag} />
                 ))}
               </ul>
             </section>
@@ -188,7 +189,7 @@ export function TasksPage() {
         <ul className="divide-y divide-rule/60">
           {/* What was discarded last comes first. */}
           {[...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).map((task) => (
-            <TaskItem key={task.id} task={task} today={today} onOpen={setOpen} />
+            <TaskItem key={task.id} task={task} today={today} onOpen={setOpen} onTag={filterTag} />
           ))}
         </ul>
       )}
@@ -221,7 +222,7 @@ export function TasksPage() {
                 <SectionLabel count={items.length}>{t(`status.${column.status}`)}</SectionLabel>
                 <ul className="divide-y divide-rule/60">
                   {items.map((task) => (
-                    <TaskItem key={task.id} task={task} today={today} onOpen={setOpen} draggable>
+                    <TaskItem key={task.id} task={task} today={today} onOpen={setOpen} onTag={filterTag} draggable>
                       {column.next && (
                         <button
                           type="button"

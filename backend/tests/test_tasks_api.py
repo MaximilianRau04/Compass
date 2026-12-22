@@ -227,6 +227,15 @@ def test_filters(client):
     ]
 
 
+def test_the_search_finds_tags(client):
+    tagged = create(client, title="Kisten holen", tags=["umzug"])
+    named = create(client, title="Umzug planen", tags=["haus"])
+    ids = lambda q: {t["id"] for t in client.get("/api/tasks", params={"q": q}).json()}  # noqa: E731
+    assert ids("umzug") == {tagged["id"], named["id"]}
+    assert ids("#umz") == {tagged["id"]}
+    assert ids("#zug") == set()
+
+
 def test_done_tasks_never_push_open_ones_past_the_limit(session):
     old = tasks.create_task(session, TaskCreate(title="lange offen"))
     session.execute(update(Task).values(updated_at=utc_now() - timedelta(days=365)))
