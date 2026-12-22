@@ -87,14 +87,22 @@ def sync_finance() -> None:
 
 
 def depot_prices() -> None:
-    from app.services import finance
+    from app.services import finance, integrations
 
     with SessionLocal() as session:
+        if not finance.positions(session):
+            integrations.clear(session, "depot")
+            session.commit()
+            return
         try:
             value = finance.refresh_depot(session)
         except finance.FinanceError as exc:
             log.warning("depot: %s", exc)
+            session.rollback()
+            integrations.record_failure(session, "depot", str(exc))
+            session.commit()
             return
+        integrations.record_success(session, "depot", {})
         session.commit()
     if value is not None:
         log.info("depot: %.2f", value)

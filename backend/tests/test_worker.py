@@ -5,12 +5,15 @@ reaches a calendar, mailbox or feed from the developer's .env.
 """
 
 from contextlib import nullcontext
+from decimal import Decimal
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 
 from app import worker
+from app.models.finance import DepotPosition
+from app.models.integrations import IntegrationState
 from app.models.news import Brief
-from app.services import enablebanking, push
+from app.services import enablebanking, finance, push
 
 
 def test_main_schedules_every_job(monkeypatch):
@@ -37,6 +40,23 @@ def test_main_schedules_every_job(monkeypatch):
     assert "day_of_week='sun'" in review and "hour='20'" in review
     monthly = str(jobs["monthly-review"].trigger)
     assert "day='1'" in monthly and "hour='7'" in monthly
+
+
+def test_a_failed_depot_price_is_recorded_until_it_works_again(monkeypatch, session):
+    monkeypatch.setattr(worker, "SessionLocal", lambda: nullcontext(session))
+    session.add(DepotPosition(symbol="EUNL.DE", quantity=Decimal(2)))
+    session.commit()
+
+    def no_price(symbol):
+        raise finance.FinanceError(f"no price for {symbol}")
+
+    monkeypatch.setattr(finance, "quote", no_price)
+    worker.depot_prices()
+    assert session.get(IntegrationState, "depot").last_error == "no price for EUNL.DE"
+    monkeypatch.setattr(finance, "quote", lambda symbol: (Decimal(100), "EUR", "Fund"))
+    worker.depot_prices()
+    assert session.get(IntegrationState, "depot").last_error is None
+    assert finance.overview(session).depot_value == 200
 
 
 def test_jobs_run_against_the_database(monkeypatch, session, engine):

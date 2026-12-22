@@ -11,9 +11,10 @@
   every 3 days.
 - weekly: the weekly review, sent by the worker right after saving it (see weekly_review).
 - finance: a bank consent ends within 7 days (approve it again on the finance page).
-- sync: a calendar, mailbox, news feed or bank that has failed for SYNC_ALERT_HOURS, once per
-  failure streak, a health bridge that sent nothing for HEALTH_SILENT_HOURS, and a nightly
-  database backup that has not reported a new dump for BACKUP_SILENT.
+- sync: a calendar, mailbox, news feed or bank that has failed for SYNC_ALERT_HOURS (the depot
+  prices for two evenings), once per failure streak, a health bridge that sent nothing for
+  HEALTH_SILENT_HOURS, and a nightly database backup that has not reported a new dump for
+  BACKUP_SILENT.
 
 Nothing but the bedtime reminder goes out in the quiet hours (PUSH_QUIET_START to _END); the
 others wait until the quiet hours are over.
@@ -40,7 +41,9 @@ RESTING_EVERY = timedelta(days=3)
 # The backup runs every night; this leaves a missed one time to catch up.
 BACKUP_SILENT = timedelta(hours=36)
 # Sources the worker fetches by itself, plus ops:* status reported by backup/deploy scripts.
-SYNC_SOURCES = ("calendar:", "mail:", "news:", "ops:")
+SYNC_SOURCES = ("calendar:", "mail:", "news:", "ops:", "depot")
+# The depot prices are fetched once a day; one failed evening is not worth a message.
+DEPOT_FAILED = timedelta(hours=47)
 
 
 def quiet(now: datetime) -> bool:
@@ -244,7 +247,8 @@ def _sync_failures(session: Session, now: datetime, after: timedelta) -> list[tu
         if not state.last_error or not state.name.startswith(SYNC_SOURCES):
             continue
         since = state.last_success_at or state.created_at
-        if since is None or now - since < after:
+        wait = max(after, DEPOT_FAILED) if state.name == "depot" else after
+        if since is None or now - since < wait:
             continue
         out.append((f"sync:{state.name}:{since.isoformat()}", state.name, state.last_error))
     # A bank is fetched only every FINANCE_SYNC_HOURS; wait for a second failed try at least.

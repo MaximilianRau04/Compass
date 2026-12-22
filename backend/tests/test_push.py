@@ -282,6 +282,15 @@ def test_a_silent_health_bridge_is_reported(session, sent, monkeypatch):
     assert "13 h" in sent[-1][1].body
 
 
+def test_depot_prices_are_reported_after_two_failed_evenings(session, sent):
+    device(session)
+    now = at(TODAY, "22:35")
+    failing_state(session, "depot", now - timedelta(days=1), error="no price for EUNL.DE")
+    assert notify.check_sync(session, now) == 0
+    assert notify.check_sync(session, now + timedelta(days=1)) == 1
+    assert "no price for EUNL.DE" in sent[-1][1].body
+
+
 def test_a_backup_that_stopped_running_is_reported_once(session, sent):
     device(session)
     now = at(TODAY, "12:00")
