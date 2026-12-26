@@ -28,7 +28,7 @@ export function TaskItem({
 }) {
   const toggle = useToggleDone()
   const { t, locale } = useI18n()
-  const sourceLabel = { ilias: 'ILIAS', feed: t('source.feed'), email: t('source.email'), claude: t('source.ai'), manual: null }[task.source]
+  const sourceLabel = { ilias: 'ILIAS', feed: t('source.feed'), email: t('source.email'), ai: t('source.ai'), manual: null }[task.source]
   // Shown at once on click, so the tick and the strike-through play before the list refetches.
   // It only counts while the task still has the status it was clicked in.
   const [click, setClick] = useState<{ from: Task['status']; done: boolean } | null>(null)

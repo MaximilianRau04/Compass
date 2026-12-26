@@ -53,7 +53,7 @@ class Note(TimestampMixin, Base):
     tags: Mapped[list[str]] = mapped_column(ARRAY(String(60)), server_default="{}")
     pinned: Mapped[bool] = mapped_column(Boolean, default=False)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    source: Mapped[str] = mapped_column(String(20), default="manual")  # manual | claude | share
+    source: Mapped[str] = mapped_column(String(20), default="manual")  # manual | ai | share
     external_id: Mapped[str | None] = mapped_column(String(300))
     task_id: Mapped[int | None] = mapped_column(
         ForeignKey("tasks.id", ondelete="SET NULL"), index=True

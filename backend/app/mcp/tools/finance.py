@@ -102,7 +102,7 @@ def categorize_transactions(
         changed = 0
         try:
             for a in assignments:
-                finance.set_category(session, a.transaction_id, a.category, source="claude")
+                finance.set_category(session, a.transaction_id, a.category, source="ai")
                 if a.rule_pattern:
                     changed += finance.add_rule(session, a.rule_pattern, a.category)
         except finance.FinanceError as exc:

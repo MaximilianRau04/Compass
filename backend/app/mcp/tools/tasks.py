@@ -196,9 +196,9 @@ def add_task(
                 tags=tags or [],
                 notes=notes,
                 recurrence=recurrence,
-                source=TaskSource.claude,
+                source=TaskSource.ai,
             ),
-            actor="claude",
+            actor="ai",
         )
         return task_out(task)
 
@@ -217,7 +217,7 @@ def quick_add(
     """Create a task from the user's quick-add shorthand (German or English): dates, @planned
     day, times, #area, !priority and recurrence like "jeden Montag" / "every monday"."""
     with audited("quick_add", {"text": text}) as session:
-        task = task_service.quick_add(session, text, actor="claude", source=TaskSource.claude)
+        task = task_service.quick_add(session, text, actor="ai", source=TaskSource.ai)
         return task_out(task)
 
 
@@ -264,7 +264,7 @@ def update_task(
             changes["area_id" if field == "area" else field] = [] if field == "tags" else None
         if not changes:
             raise ToolError("Nothing to change. Pass at least one field or `clear`.")
-        task_service.update_task(session, task, TaskUpdate(**changes), actor="claude")
+        task_service.update_task(session, task, TaskUpdate(**changes), actor="ai")
         return task_out(task)
 
 
@@ -283,7 +283,7 @@ def add_task_note(
     steps: update_task replaces the notes."""
     with audited("add_task_note", {"task_id": task_id, "chars": len(text)}) as session:
         task = require_task(session, task_id)
-        task_service.append_note(session, task, text, actor="claude")
+        task_service.append_note(session, task, text, actor="ai")
         return task_out(task)
 
 
@@ -292,7 +292,7 @@ def complete_task(task_id: int) -> CompleteOut:
     """Mark a task as done. For a repeating task the next instance is created and returned."""
     with audited("complete_task", {"task_id": task_id}) as session:
         task = require_task(session, task_id)
-        task_service.set_status(session, task, TaskStatus.done, actor="claude")
+        task_service.set_status(session, task, TaskStatus.done, actor="ai")
         follow_up = session.scalar(select(Task).where(Task.recurrence_parent_id == task.id))
         return CompleteOut(
             task=task_out(task), next_instance=task_out(follow_up) if follow_up else None

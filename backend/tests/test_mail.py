@@ -652,7 +652,7 @@ def test_read_only_mcp(monkeypatch, accounts):
     assert "unknown account 'work'" in call("mail_list", account="work")
 
 
-def test_sort_mails_with_claude(session, accounts):
+def test_sort_mails_with_an_assistant(session, accounts):
     import asyncio
 
     from mcp import Client
@@ -696,7 +696,7 @@ def test_sort_mails_with_claude(session, accounts):
         (first.id, "uni", "INBOX", 1)
     ]
     assert saved["summary"] == "Zusage bis Freitag, siehe"
-    assert (first.triage, first.priority, first.task_title) == ("claude", "high", "Termin zusagen")
+    assert (first.triage, first.priority, first.task_title) == ("ai", "high", "Termin zusagen")
     assert newsletter.triage == "rules"
 
 

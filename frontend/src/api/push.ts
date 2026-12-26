@@ -10,7 +10,7 @@ export type PushTopic =
   | 'weekly'
   | 'finance'
   | 'sync'
-  | 'claude'
+  | 'ai'
 
 export interface PushConfig {
   enabled: boolean

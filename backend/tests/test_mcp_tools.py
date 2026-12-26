@@ -123,7 +123,7 @@ async def test_add_task_and_see_it_today(client, session):
     task = await call(
         client, "add_task", title="Paper lesen", scheduled_date=today.isoformat(), area="work"
     )
-    assert task["source"] == "claude"
+    assert task["source"] == "ai"
     assert task["area"] == "work"
 
     overview = await call(client, "get_today")
@@ -134,10 +134,10 @@ async def test_add_task_and_see_it_today(client, session):
 
 
 @pytest.mark.anyio
-async def test_quick_add_marks_source_claude(client):
+async def test_quick_add_marks_source_ai(client):
     task = await call(client, "quick_add", text="morgen 14 Uhr Blatt 3 abgeben #study !hoch")
     assert task["title"] == "Blatt 3 abgeben"
-    assert task["source"] == "claude"
+    assert task["source"] == "ai"
     assert task["priority"] == "high"
     assert task["due_time"] == "14:00"
 
@@ -157,7 +157,7 @@ async def test_update_with_clear_and_cancel(client):
 
     detail = await call(client, "get_task", task_id=task["id"])
     assert [e["type"] for e in detail["history"]] == ["created", "updated", "cancelled"]
-    assert all(e["actor"] == "claude" for e in detail["history"])
+    assert all(e["actor"] == "ai" for e in detail["history"])
 
 
 @pytest.mark.anyio
@@ -459,7 +459,7 @@ async def test_mail_to_task_creates_one_task_and_handles_the_mail(client, sessio
     assert again["id"] == task["id"]
     assert (await call(client, "list_important_mails"))["mails"] == []
     detail = await call(client, "get_task", task_id=task["id"])
-    assert [(h["type"], h["actor"]) for h in detail["history"]] == [("created", "claude")]
+    assert [(h["type"], h["actor"]) for h in detail["history"]] == [("created", "ai")]
 
     assert "No mail with id" in await call_error(client, "mail_to_task", mail_id=0)
 

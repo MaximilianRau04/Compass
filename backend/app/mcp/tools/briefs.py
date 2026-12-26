@@ -58,9 +58,9 @@ def send_notification(
     if not push.enabled():
         raise ToolError("Push is not set up on the server (VAPID keys missing).")
     with audited("send_notification", {"title": title, "path": path}) as session:
-        key = f"claude:{utc_now().isoformat()}"
+        key = f"ai:{utc_now().isoformat()}"
         message = push.Message(title=title, body=body, url=path, ttl=12 * 3600)
-        return NotificationOut(devices=push.send(session, "claude", key, message))
+        return NotificationOut(devices=push.send(session, "ai", key, message))
 
 
 @mcp.tool(title="Get brief", annotations=READ)

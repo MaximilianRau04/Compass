@@ -1,6 +1,6 @@
 export type TaskStatus = 'open' | 'in_progress' | 'done' | 'cancelled'
 export type TaskPriority = 'low' | 'normal' | 'high' | 'urgent'
-export type TaskSource = 'manual' | 'ilias' | 'feed' | 'email' | 'claude'
+export type TaskSource = 'manual' | 'ilias' | 'feed' | 'email' | 'ai'
 
 export interface Area {
   id: number
@@ -316,7 +316,7 @@ export interface Mail {
   category: string | null
   summary: string | null
   task_title: string | null
-  triage: 'rules' | 'claude' | 'local' | 'pending'
+  triage: 'rules' | 'claude' | 'local' | 'ai' | 'pending'
   task_id: number | null
   dismissed: boolean
 }
@@ -420,7 +420,7 @@ export interface Note {
   tags: string[]
   pinned: boolean
   archived: boolean
-  source: 'manual' | 'claude' | 'share'
+  source: 'manual' | 'ai' | 'share'
   task_id: number | null
   created_at: string
   updated_at: string

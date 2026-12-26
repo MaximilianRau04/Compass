@@ -44,7 +44,8 @@ class Email(TimestampMixin, Base):
     category: Mapped[str | None] = mapped_column(String(30))
     summary: Mapped[str | None] = mapped_column(Text)
     task_title: Mapped[str | None] = mapped_column(String(300))
-    # Who triaged it: rules, claude, local; "pending" while a model summary is still due.
+    # Who triaged it: rules, claude (Anthropic API), local, ai (an assistant over MCP); "pending"
+    # while a model summary is still due.
     triage: Mapped[str] = mapped_column(String(10), default="pending", index=True)
     triage_error: Mapped[str | None] = mapped_column(String(500))
 

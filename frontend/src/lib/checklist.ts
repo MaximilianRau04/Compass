@@ -1,6 +1,6 @@
 /**
  * Checklist lines in the notes of a task: "- [ ] rent a van" is open, "- [x] get boxes" is done.
- * The notes stay plain text, so Claude and the search read them as before.
+ * The notes stay plain text, so AI assistants and the search read them as before.
  */
 const ITEM = /^(\s*[-*] \[)([ xX])(\] ?)(.*?)(\r?)$/
 

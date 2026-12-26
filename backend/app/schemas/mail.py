@@ -22,7 +22,7 @@ class MailRead(BaseModel):
     category: str | None
     summary: str | None
     task_title: str | None
-    triage: str = Field(description="rules, claude, local, or pending while a summary is due")
+    triage: str = Field(description="rules, claude, local, ai, or pending while a summary is due")
     task_id: int | None
     dismissed: bool
 

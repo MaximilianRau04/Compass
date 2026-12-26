@@ -76,7 +76,7 @@ class BankTransaction(Base):
     purpose: Mapped[str | None] = mapped_column(Text)
     # A category slug (app.services.finance.CATEGORIES); set by a rule, by hand or by an assistant.
     category: Mapped[str | None] = mapped_column(String(30), index=True)
-    category_source: Mapped[str | None] = mapped_column(String(20))  # rule | manual | claude
+    category_source: Mapped[str | None] = mapped_column(String(20))  # rule | manual | ai
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     account: Mapped[BankAccount] = relationship()

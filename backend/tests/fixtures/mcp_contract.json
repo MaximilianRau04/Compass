@@ -7072,7 +7072,7 @@
    "outputSchema": {
     "properties": {
      "devices": {
-      "description": "Devices that got it; 0: none subscribed to claude",
+      "description": "Devices that got it; 0: none has the topic on",
       "title": "Devices",
       "type": "integer"
      }

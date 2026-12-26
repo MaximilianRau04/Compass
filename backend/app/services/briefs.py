@@ -1,6 +1,7 @@
 """Texts an assistant writes for a day: the daily brief, the news report, other routines.
 
-It saves them with the MCP tool save_brief, usually from a scheduled routine. One text per
+It saves them with the MCP tool save_brief, usually from a scheduled routine; app.routines writes
+the daily brief and the news report with a model of the user's choice instead. One text per
 kind and day; saving again replaces it. The body is a small subset of Markdown (headings,
 lists, bold, links) that the web app renders as text, never as HTML.
 """
@@ -35,7 +36,7 @@ def save(
     body: str,
     title: str | None = None,
     day: date | None = None,
-    actor: str = "claude",
+    actor: str = "ai",
 ) -> Brief:
     kind = check_kind(kind)
     body = body.replace("\r\n", "\n").strip()

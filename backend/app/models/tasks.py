@@ -40,7 +40,7 @@ class TaskSource(enum.StrEnum):
     ilias = "ilias"
     feed = "feed"  # a deadline from another calendar feed, see app.ingestion.deadlines
     email = "email"
-    claude = "claude"
+    ai = "ai"  # an assistant, over MCP
 
 
 def _enum(cls: type[enum.Enum], name: str) -> Enum:

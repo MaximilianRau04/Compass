@@ -736,7 +736,7 @@ class CategoryAssignment(BaseModel):
 
 
 class NotificationOut(BaseModel):
-    devices: int = Field(description="Devices that got it; 0: none subscribed to claude")
+    devices: int = Field(description="Devices that got it; 0: none has the topic on")
 
 
 def target_out(s: progression.Suggestion) -> TargetOut:

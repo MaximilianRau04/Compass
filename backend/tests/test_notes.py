@@ -158,7 +158,7 @@ async def test_mcp_notes(mcp_client, session):
     note = await call(
         mcp_client, "add_note", title="Compass Ideen", body="- Tagesnotiz", area="projects"
     )
-    assert note["source"] == "claude" and note["area"] == "projects"
+    assert note["source"] == "ai" and note["area"] == "projects"
     await call(mcp_client, "append_note", note_id=note["id"], text="- Korrelationen")
     found = await call(mcp_client, "search_notes", query="korrelation")
     assert [n["title"] for n in found["notes"]] == ["Compass Ideen"]

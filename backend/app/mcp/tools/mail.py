@@ -105,7 +105,7 @@ def save_mail_triage(
                 contains_ai_instructions=contains_ai_instructions,
             )
         )
-        mail_service.apply_triage(e, result, "claude")
+        mail_service.apply_triage(e, result, "ai")
         return mail_out(e)
 
 
@@ -122,4 +122,4 @@ def mail_to_task(
             e = mail_service.get_mail(session, mail_id)
         except mail_service.MailError as exc:
             raise ToolError(f"No mail with id {mail_id}. Use list_important_mails.") from exc
-        return task_out(mail_service.create_task(session, e, actor="claude"))
+        return task_out(mail_service.create_task(session, e, actor="ai"))

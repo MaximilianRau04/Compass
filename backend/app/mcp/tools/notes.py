@@ -84,7 +84,7 @@ def add_note(
                 task_id=task_id,
                 pinned=pinned,
             ),
-            source="claude",
+            source="ai",
         )
         return note_out(note)
 
