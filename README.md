@@ -69,6 +69,7 @@ The screenshots show made-up data.
 | Finance | a bank in the EU or EEA and an Enable Banking application ([docs/finance.md](docs/finance.md)) | no app id set |
 | Push | a VAPID key pair (`make vapid-keys`) | no keys set |
 | AI assistant | an MCP client, see [docs/deploy.md](docs/deploy.md); routines in [docs/routines.md](docs/routines.md) | not connected |
+| Daily brief and news report without an assistant | a local model (Ollama, LM Studio, llama.cpp) or an API key (OpenRouter and other OpenAI compatible APIs), see [docs/routines.md](docs/routines.md#with-a-local-model-or-an-api-key) | `ROUTINES` and `ROUTINE_TOKEN` empty |
 
 ## Quick add
 
@@ -272,8 +273,9 @@ currency of your bank account, and totals assume that all accounts share one.
 
 AI assistants connect to Compass through its own MCP server (`app/mcp`), protected by OAuth with a
 built-in login. It uses plain MCP with OAuth and dynamic client registration, so it is not tied to one
-assistant. So far it has only been tested with Claude; others with remote MCP support, such as ChatGPT
-in developer mode, should work the same way.
+assistant. It has been tested with Claude, and with a local model (`qwen3:8b` on Ollama) through a small test
+client; others with remote MCP support, such as Open WebUI or ChatGPT in developer mode, should work the
+same way. [docs/deploy.md](docs/deploy.md#chat-with-a-local-model-or-an-api-key) has the setup for local models.
 
 | Area | Tools |
 |---|---|

@@ -1,14 +1,17 @@
 # AI routines for Compass
 
-Compass never calls a model itself for its texts. The daily brief and the news report are written by routines, scheduled tasks of your AI assistant, which read through the Compass connector and write their result back with `save_brief`. The dashboard shows them:
+The daily brief and the news report can be written in two ways:
+
+- **By your AI assistant:** a scheduled task reads through the Compass connector and writes its result back with `save_brief`. It can use web search and any prompt you like. See [Setup](#setup).
+- **By a model of your choice, without an assistant:** Compass collects the data, makes one model call and saves the text. The model runs locally (Ollama, LM Studio, llama.cpp) or behind an API key (OpenRouter and other OpenAI compatible APIs). See [With a local model or an API key](#with-a-local-model-or-an-api-key).
+
+Use one way per text: a second run on the same day replaces the first. The dashboard shows the texts:
 
 | `kind` | Where it shows up |
 |---|---|
 | `daily` | At the top of "Today" |
 | `news` | At the top of the News tab (up to 7 days old); its "## Short" section also on "Today" |
 | any other name (`weekly`, `jobs`, ...) | On "Today", collapsed, on the day it was saved for |
-
-There is one text per `kind` and day; a second run on the same day replaces it.
 
 The prompts below ask for English. Change the language in the prompt if you want the texts in another one. The built-in MCP prompts and the weekly review follow `COMPASS_LANGUAGE`; with `de` the news prompt names its short section `## Kurz`, which the dashboard recognises as well.
 
@@ -20,6 +23,46 @@ The prompts below ask for English. Change the language in the prompt if you want
 4. Run it once by hand and check that the text shows up on "Today" or in the News tab.
 
 Requirement: your assistant can reach the Compass MCP server (the same connector as in the chat).
+
+## With a local model or an API key
+
+Only the daily brief and the news report work this way. The model gets fixed data and no tools: mails and feeds are written by strangers, and a model without tools can at worst write a bad text, not change or send anything. Links that are not in the data are removed. There is no web search and no push notification. The language follows `COMPASS_LANGUAGE` on the server.
+
+Choose the model in `.env`, on the machine that runs the routine:
+
+| | Variables |
+|---|---|
+| Ollama | `OLLAMA_URL`, `OLLAMA_MODEL`, e.g. `qwen3:8b`; `LLM_URL` stays empty |
+| LM Studio, llama.cpp | `OLLAMA_URL` with `/v1` at the end, e.g. `http://localhost:1234/v1`, and the model's name in `OLLAMA_MODEL` |
+| OpenRouter or another OpenAI compatible API | `LLM_URL=https://openrouter.ai/api/v1`, `LLM_MODEL` (the id from its model list), `LLM_API_KEY` |
+
+With an API, your tasks, today's events and the summaries of important mails go to that provider, including the summaries of accounts with local mail triage. The mail triage itself never uses `LLM_URL`.
+
+`qwen3:8b` on a laptop GPU with 8 GB wrote each text in about 15 seconds; a larger model picks the focus tasks better. Give Ollama its own URL without `/v1`: Compass then sets the context size, which otherwise cuts long prompts without an error. LM Studio and llama.cpp need about 16,000 tokens of context for the news report, set there.
+
+**On the server**, for an API key or a server that can run a model: set the times and run `make deploy`.
+
+```
+ROUTINES=daily=06:45 news=07:00
+```
+
+If the model cannot be reached, the worker tries twice more. After that, the error is in the worker's log, and you get a notification (topic "Sync") once the last success is more than `SYNC_ALERT_HOURS` ago.
+
+**On a machine of your own**, e.g. a laptop with Ollama that the server cannot reach: set `ROUTINE_TOKEN` (`openssl rand -hex 32`) to the same value on the server and in that machine's `.env`, there also `COMPASS_URL=https://<dashboard host>`, and leave `ROUTINES` empty. Test once by hand, then install the timers:
+
+```bash
+cd backend && uv run python -m app.local_routine daily     # prints e.g. daily: saved, 1033 characters by qwen3:8b
+cd .. && mkdir -p ~/.config/systemd/user
+sed "s|@REPO@|$PWD|" infra/laptop/compass-routine@.service > ~/.config/systemd/user/compass-routine@.service
+cp infra/laptop/compass-routine@.timer ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now compass-routine@daily.timer compass-routine@news.timer
+journalctl --user -u 'compass-routine@*' -n 20             # last runs
+```
+
+The timers run at 06:45. If the machine was off, they run as soon as it is on again, and the text counts for the day it is written on.
+
+What the model is asked to write is in `backend/app/routines.py`. The MCP prompts use the same texts.
 
 ## Daily brief
 
@@ -116,4 +159,4 @@ Finally, save the result in the Compass connector with save_brief (kind "<short-
 
 ## In the chat instead of a routine
 
-The Compass MCP prompts `daily_brief` and `news_report` do the same on demand (in Claude through the plus menu, under the connector's prompts; other assistants list MCP prompts differently). If you change the routine prompts, update `DAILY_BRIEF` and `NEWS_REPORT` in `backend/app/mcp/prompts.py` to match.
+The Compass MCP prompts `daily_brief` and `news_report` do the same on demand (in Claude through the plus menu, under the connector's prompts; other assistants list MCP prompts differently). What they ask for is in `DAILY` and `NEWS` in `backend/app/routines.py`, shared with the routines that run without an assistant.

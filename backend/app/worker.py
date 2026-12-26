@@ -1,6 +1,7 @@
 """Scheduler entrypoint: runs ingestion and cron jobs."""
 
 import logging
+import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -22,6 +23,8 @@ log = logging.getLogger("compass.worker")
 # but the worker connects to the database before the scheduler starts, so it was always dropped
 # and the first sync only came one interval later.
 MISFIRE_GRACE_SECONDS = 300
+ROUTINE_TRIES = 3
+ROUTINE_WAIT_SECONDS = 300
 
 
 def heartbeat() -> None:
@@ -106,6 +109,36 @@ def depot_prices() -> None:
         session.commit()
     if value is not None:
         log.info("depot: %.2f", value)
+
+
+def routine(kind: str) -> None:
+    """Write the daily brief or the news report with the configured model (ROUTINES)."""
+    from app import llm, routines
+    from app.services import integrations
+
+    for left in reversed(range(ROUTINE_TRIES)):
+        try:
+            job = routines.prepare(kind)
+            if job is None:
+                log.info("routine %s: nothing to write about", kind)
+                return
+            model = llm.for_routines()
+            body = routines.write(job, model)
+        except llm.LLMError as exc:
+            log.warning("routine %s: %s", kind, exc)
+            if exc.retry and left:
+                time.sleep(ROUTINE_WAIT_SECONDS)
+                continue
+            with SessionLocal() as session:
+                integrations.record_failure(session, f"routine:{kind}", str(exc))
+                session.commit()
+            return
+        with SessionLocal() as session:
+            routines.save(session, kind, body, model.name)
+            integrations.record_success(session, f"routine:{kind}", {"model": model.name})
+            session.commit()
+        log.info("routine %s saved", kind)
+        return
 
 
 def notifications() -> None:
@@ -217,6 +250,21 @@ def main() -> None:
         coalesce=True,
         misfire_grace_time=MISFIRE_GRACE_SECONDS,
     )
+    for pair in settings.routines.split():
+        kind, _, at = pair.partition("=")
+        hour, _, minute = at.partition(":")
+        scheduler.add_job(
+            routine,
+            "cron",
+            args=[kind],
+            hour=int(hour),
+            minute=int(minute),
+            id=f"routine-{kind}",
+            replace_existing=True,
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=6 * 3600,
+        )
     log.info("worker started, calendar feeds: %s", feed_names())
     heartbeat()
     scheduler.start()

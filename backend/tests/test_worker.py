@@ -10,6 +10,7 @@ from decimal import Decimal
 from apscheduler.schedulers.blocking import BlockingScheduler
 
 from app import worker
+from app.config import get_settings
 from app.models.finance import DepotPosition
 from app.models.integrations import IntegrationState
 from app.models.news import Brief
@@ -21,6 +22,7 @@ def test_main_schedules_every_job(monkeypatch):
     monkeypatch.setattr(BlockingScheduler, "start", lambda self: started.append(self))
     monkeypatch.setattr(worker, "heartbeat", lambda: None)
     monkeypatch.setattr(worker, "feed_names", lambda: "none")
+    monkeypatch.setattr(get_settings(), "routines", "daily=06:45")
 
     worker.main()
 
@@ -35,7 +37,10 @@ def test_main_schedules_every_job(monkeypatch):
         "finance",
         "depot",
         "notifications",
+        "routine-daily",
     }
+    routine = str(jobs["routine-daily"].trigger)
+    assert "hour='6'" in routine and "minute='45'" in routine
     review = str(jobs["weekly-review"].trigger)
     assert "day_of_week='sun'" in review and "hour='20'" in review
     monthly = str(jobs["monthly-review"].trigger)

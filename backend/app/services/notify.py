@@ -40,8 +40,9 @@ DEADLINE_AHEAD = timedelta(hours=24)
 RESTING_EVERY = timedelta(days=3)
 # The backup runs every night; this leaves a missed one time to catch up.
 BACKUP_SILENT = timedelta(hours=36)
-# Sources the worker fetches by itself, plus ops:* status reported by backup/deploy scripts.
-SYNC_SOURCES = ("calendar:", "mail:", "news:", "ops:", "depot")
+# Sources the worker fetches and routines it runs, plus ops:* status reported by backup/deploy
+# scripts.
+SYNC_SOURCES = ("calendar:", "mail:", "news:", "ops:", "routine:", "depot")
 # The depot prices are fetched once a day; one failed evening is not worth a message.
 DEPOT_FAILED = timedelta(hours=47)
 

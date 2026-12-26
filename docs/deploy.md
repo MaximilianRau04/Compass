@@ -298,7 +298,7 @@ IP, which only works if the proxy passes the real client address in `X-Forwarded
 |---|---|
 | `MCP_PUBLIC_URL` | `https://mcp.example.com` |
 | `COMPASS_MCP_SITE_ADDRESS` | keep `:8081`. A hostname here would make Caddy try to get its own certificate. |
-| `COMPASS_MCP_ALLOWED_IPS` | optional, e.g. `160.79.104.0/21` (Anthropic's outbound range) |
+| `COMPASS_MCP_ALLOWED_IPS` | optional, e.g. `160.79.104.0/21` (Anthropic's outbound range), plus the address of a client of your own |
 
 Then run `make deploy` and check from outside the VPN:
 
@@ -309,8 +309,8 @@ curl https://mcp.example.com/.well-known/oauth-authorization-server    # JSON wi
 
 ### Connect an assistant
 
-The steps below are for Claude, the only assistant Compass has been tested with so far. Any other client
-with remote MCP, OAuth and dynamic client registration needs the same URL.
+The steps below are for Claude. Any other client with remote MCP, OAuth and dynamic client registration
+needs the same URL; for a local model see [below](#chat-with-a-local-model-or-an-api-key).
 
 claude.ai → Settings → Connectors → Add custom connector → URL `https://mcp.example.com/mcp`.
 Leave the advanced OAuth fields empty. After the login the connector is also available in the
@@ -323,6 +323,45 @@ claude mcp add --transport http compass-local http://localhost:8081/mcp
 ```
 
 Then run `/mcp` in Claude Code and choose "Authenticate"; the login page opens in the browser.
+
+### Chat with a local model or an API key
+
+Any MCP client with Streamable HTTP and OAuth can put a model of your choice in front of the Compass tools.
+[Open WebUI](https://docs.openwebui.com/features/tools/mcp) is one: it talks to Ollama and, with an API key,
+to OpenRouter and other OpenAI compatible APIs. The sign-in it uses and the tool calls were tested with
+`qwen3:8b` on Ollama and a small test client; Open WebUI itself has not been tried yet.
+
+1. Set a fixed `WEBUI_SECRET_KEY` for Open WebUI, otherwise the sign-in is lost with every restart. Open it
+   over https or on `localhost`; the Compass login page does not send you back to any other address.
+2. Settings → Integrations → Tools → **+** → **MCP**. URL `https://mcp.example.com/mcp`, exactly the
+   `MCP_PUBLIC_URL` plus `/mcp`, Auth **OAuth 2.1**, Connection ID `compass`. Then **Register Client** and **Save**.
+3. Under Advanced, fill in the **Function Name Filter List** (see below).
+4. In a chat, switch the server on under **+ → Tools** and sign in with your Compass login.
+
+`MCP_PUBLIC_URL` has to be reachable from Open WebUI's server and from your browser. With
+`COMPASS_MCP_ALLOWED_IPS` set, add the address Open WebUI connects from. If both run on one machine, Open
+WebUI in Docker needs `--network host` to reach `http://localhost:8081/mcp`.
+
+**Offer only a few tools.** The definitions of all 52 tools and the instructions take about 6,900 tokens, ten
+tools about 2,100. Ollama cuts off what does not fit into its context, so set the context length (`num_ctx`)
+to at least 16384. Start with tools that only read:
+
+```
+get_today, get_deadlines, list_tasks, list_areas, get_calendar, search, get_note
+```
+
+If that works well, add `add_task, add_task_note, update_task, complete_task`. In the test, `qwen3:8b` created
+tasks correctly, but made up a task id when asked to complete one without looking it up first. Let a small
+model list the tasks before it changes one, and check the result; every write is in the `audit_log`.
+Leave out `list_important_mails` and `get_news_digest` while tools that write are on: mails and news are
+written by strangers, and small models follow instructions in them more easily.
+
+The read-only mail MCP (`app/mail/mcp_readonly.py`, for the prompt `sort_mails`) speaks stdio only. Open WebUI
+needs a proxy such as [mcpo](https://github.com/open-webui/mcpo) for it, added as an OpenAPI connection:
+
+```bash
+cd backend && uvx mcpo --port 8002 --api-key <key> -- uv run python -m app.mail.mcp_readonly
+```
 
 ### Revoke access
 
@@ -479,7 +518,8 @@ ollama pull qwen2.5:7b                      # about 4.7 GB; any model with JSON 
 
 In that machine's `.env` (the one in the repo checkout): `MAIL_ACCOUNTS` and the IMAP login of the
 account, `COMPASS_URL=https://<dashboard host>`, `MAIL_TRIAGE_TOKEN` (same as on the server), optionally
-`OLLAMA_MODEL`. Test once by hand, then install the timer (every 15 minutes while the machine is on,
+`OLLAMA_MODEL`. For LM Studio or llama.cpp instead of Ollama, set `OLLAMA_URL` to their address with `/v1`
+at the end. Test once by hand, then install the timer (every 15 minutes while the machine is on,
 catches up after sleep):
 
 ```bash

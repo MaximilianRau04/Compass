@@ -1,0 +1,21 @@
+# Writes a Compass text with a model of your own: compass-routine@daily (the daily brief) or
+# compass-routine@news (the news report).
+# Install: see docs/routines.md, section "With a local model or an API key". Runs as your user.
+[Unit]
+Description=Compass routine %i
+After=network-online.target ollama.service
+Wants=network-online.target
+# Tries again for about an hour, e.g. until the VPN is up.
+StartLimitIntervalSec=3h
+StartLimitBurst=6
+
+[Service]
+Type=oneshot
+# @REPO@ is replaced with the checkout path on install.
+WorkingDirectory=@REPO@/backend
+ExecStart=%h/.local/bin/uv run --frozen python -m app.local_routine %i
+# The model can take a while without a GPU.
+TimeoutStartSec=20min
+Restart=on-failure
+RestartSec=10min
+Nice=10

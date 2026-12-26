@@ -1,15 +1,17 @@
 """Endpoints for machines: the health bridges on the phone (the Android and iOS apps, Health Auto
-Export), the local mail triage on the laptop and programs that save a brief (e.g. a trading bot).
+Export), the local mail triage and routines on the laptop and programs that save a brief (e.g. a
+trading bot).
 Not behind the basic auth (none can do the browser login); each needs its own bearer token instead
-(HEALTH_TOKEN, MAIL_TRIAGE_TOKEN, BRIEF_TOKEN)."""
+(HEALTH_TOKEN, MAIL_TRIAGE_TOKEN, BRIEF_TOKEN, ROUTINE_TOKEN)."""
 
 import hmac
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
+from app import routines
 from app.api.deps import SessionDep
 from app.api.news import brief_read
 from app.config import get_settings
@@ -18,7 +20,7 @@ from app.mail.triage import TriageResult, sanitize
 from app.models.integrations import IntegrationState
 from app.schemas.health import AutoExportResult, IngestPayload, IngestResult, IngestStatus
 from app.schemas.mail import PendingMail, TriageUpload, TriageUploadResult
-from app.schemas.news import BriefCreate, BriefRead
+from app.schemas.news import BriefCreate, BriefRead, RoutineJob, RoutineText
 from app.services import briefs
 from app.services import mail as mail_service
 
@@ -49,6 +51,7 @@ def bearer_token(setting: str, variable: str | None = None):
 Authorized = bearer_token("ingest_health_token", "HEALTH_TOKEN")
 MailTriageAuthorized = bearer_token("mail_triage_token")
 BriefAuthorized = bearer_token("brief_token")
+RoutineAuthorized = bearer_token("routine_token")
 
 
 # /healthconnect is the path before the iOS bridge; the installed Android apps still use it.
@@ -168,6 +171,27 @@ def save_brief(data: BriefCreate, session: SessionDep):
     """Save today's text of a kind, as save_brief in the MCP does; saving again replaces it."""
     try:
         brief = briefs.save(session, data.kind, data.body, data.title, actor="api")
+    except briefs.BriefError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    session.commit()
+    return brief_read(brief)
+
+
+# --- Routines on a machine of the user's own (app.local_routine) ----------------------------------
+
+
+@router.get("/routine/{kind}", response_model=RoutineJob | None, dependencies=[RoutineAuthorized])
+def routine_job(kind: Literal["daily", "news"]):
+    """The prompt and the data for a brief; null when there is nothing to write about."""
+    job = routines.prepare(kind)
+    return RoutineJob(system=job.system, user=job.user) if job else None
+
+
+@router.post("/routine/{kind}", response_model=BriefRead, dependencies=[RoutineAuthorized])
+def save_routine(kind: Literal["daily", "news"], data: RoutineText, session: SessionDep):
+    """Save the text the model wrote as today's brief of that kind."""
+    try:
+        brief = routines.save(session, kind, data.body, data.model)
     except briefs.BriefError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     session.commit()

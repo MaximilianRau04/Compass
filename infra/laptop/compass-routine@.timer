@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the Compass routine %i every morning
+
+[Timer]
+OnCalendar=*-*-* 06:45
+# A machine that was off or asleep writes the text as soon as it is on.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

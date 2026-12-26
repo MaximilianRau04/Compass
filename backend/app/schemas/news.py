@@ -54,6 +54,18 @@ class BriefCreate(BaseModel):
     title: str | None = None
 
 
+class RoutineJob(BaseModel):
+    """What a machine of the user's own needs to write a brief, see app.routines."""
+
+    system: str
+    user: str
+
+
+class RoutineText(BaseModel):
+    body: str = Field(min_length=1, max_length=12_000)
+    model: str = Field(max_length=200)
+
+
 class NewsOverview(BaseModel):
     feeds: list[FeedStatus]
     trends: list[TrendRead]
