@@ -19,6 +19,7 @@ import sys
 import urllib.request
 from collections import defaultdict
 
+from app import remote
 from app.config import get_settings
 from app.mail import imap, triage
 
@@ -28,23 +29,13 @@ BATCH = 25
 
 
 def _api(method: str, path: str, body: dict | None = None):
-    settings = get_settings()
-    request = urllib.request.Request(
-        settings.compass_url.rstrip("/") + path,
-        method=method,
-        data=json.dumps(body).encode() if body is not None else None,
-        headers={
-            "Authorization": f"Bearer {settings.mail_triage_token}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        },
-    )
-    with urllib.request.urlopen(request, timeout=60) as response:
-        return json.loads(response.read())
+    return remote.api(get_settings().mail_triage_token, method, path, body)
 
 
 def ollama_ready() -> bool:
     settings = get_settings()
+    if settings.ollama_url.rstrip("/").endswith("/v1"):
+        return True  # not Ollama; if it is down, the first mail stops the run
     try:
         with urllib.request.urlopen(settings.ollama_url.rstrip("/") + "/api/tags", timeout=5) as r:
             models = {m["name"] for m in json.loads(r.read()).get("models", [])}

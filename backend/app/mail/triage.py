@@ -3,21 +3,20 @@
 Three ways, chosen per account (MAIL_TRIAGE_<ACCOUNT>):
 - rules: headers only (mailing list, no-reply sender, deadline words in the subject), no summary
 - claude: a cloud model through the Anthropic API, on the server
-- local: Ollama on a machine of your own (app.mail.local_triage), so the text stays there
+- local: Ollama (or LM Studio, llama.cpp) on a machine of your own (app.mail.local_triage), so the
+  text stays there
 
 The mail is untrusted input. The prompt says so, the model only returns a fixed set of fields,
 and links are stripped from what it writes before anything is stored.
 """
 
-import json
 import re
-import urllib.request
 from typing import Literal
 
 import anthropic
 from pydantic import BaseModel
 
-from app import i18n
+from app import i18n, llm
 from app.mail.imap import Header
 
 Priority = Literal["high", "normal", "low"]
@@ -159,28 +158,18 @@ def claude(api_key: str, model: str, mail_prompt: str) -> TriageResult:
 
 
 def ollama(url: str, model: str, mail_prompt: str, timeout: int = 180) -> TriageResult:
-    body = {
-        "model": model,
-        "stream": False,
-        "format": TriageResult.model_json_schema(),
-        "options": {"temperature": 0},
-        "messages": [
-            {"role": "system", "content": system()},
-            {"role": "user", "content": mail_prompt},
-        ],
-    }
-    request = urllib.request.Request(
-        url.rstrip("/") + "/api/chat",
-        data=json.dumps(body).encode(),
-        headers={"Content-Type": "application/json"},
-    )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            answer = json.loads(response.read())
-    except OSError as exc:
-        raise TriageError(f"Ollama not reachable: {exc}"[:300], retry=True) from exc
+        answer = llm.chat(
+            llm.ollama(url, model),
+            system(),
+            mail_prompt,
+            schema=TriageResult.model_json_schema(),
+            timeout=timeout,
+        )
+    except llm.LLMError as exc:
+        raise TriageError(str(exc), retry=exc.retry) from exc
     try:
-        result = TriageResult.model_validate_json(answer["message"]["content"])
-    except (KeyError, ValueError) as exc:
-        raise TriageError("Ollama answer does not match the schema", retry=False) from exc
+        result = TriageResult.model_validate_json(answer)
+    except ValueError as exc:
+        raise TriageError("the model's answer does not match the schema", retry=False) from exc
     return flag_instructions(sanitize(result), mail_prompt)

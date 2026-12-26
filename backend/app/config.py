@@ -120,7 +120,8 @@ class Settings(BaseSettings):
     mail_lookback_days: int = 14
     anthropic_api_key: str = ""
     mail_claude_model: str = "claude-haiku-4-5"
-    # Laptop side of the local triage.
+    # Local model of the mail triage and the routines. A URL ending in /v1 is an OpenAI compatible
+    # server (LM Studio, llama.cpp).
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5:7b"
     compass_url: str = ""
@@ -129,6 +130,15 @@ class Settings(BaseSettings):
     # Bearer token for /api/ingest/brief, where other programs (e.g. a trading bot) save a brief.
     # Empty disables it.
     brief_token: str = ""
+    # The daily brief and the news report without an assistant (app.routines). ROUTINES makes the
+    # worker write them, e.g. "daily=06:45 news=07:00"; ROUTINE_TOKEN lets a machine of your own do
+    # it instead over /api/ingest/routine (it can read the day's tasks, mail summaries and news).
+    routines: str = ""
+    routine_token: str = ""
+    # OpenAI compatible API for these routines, e.g. https://openrouter.ai/api/v1. Empty: Ollama.
+    llm_url: str = ""
+    llm_model: str = ""
+    llm_api_key: str = ""
     # Microsoft 365 and Outlook.com mail (MAIL_AUTH_<NAME>=microsoft): the application id of your
     # own app registration in Microsoft Entra, and its tenant ("common" takes work, school and
     # personal accounts; a tenant id or "consumers" narrows it).
@@ -207,6 +217,14 @@ class Settings(BaseSettings):
         value = value.strip()
         if value and not re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", value):
             raise ValueError("LATEST_BEDTIME: use HH:MM, e.g. 01:00, or leave it empty")
+        return value
+
+    @field_validator("routines")
+    @classmethod
+    def _routine_times(cls, value: str) -> str:
+        for pair in value.split():
+            if not re.fullmatch(r"(daily|news)=([01]?\d|2[0-3]):[0-5]\d", pair):
+                raise ValueError("ROUTINES: use daily=HH:MM and news=HH:MM, e.g. daily=06:45")
         return value
 
     @property
