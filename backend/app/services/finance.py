@@ -325,7 +325,7 @@ def sync(
                 out[account.name] = sync_account(session, account, today, client)
         except enablebanking.BankingError as exc:
             conn.last_error = str(exc)[:2000]
-            if exc.status in (401, 403):
+            if exc.consent_gone:
                 conn.status = "expired"
             log.warning("finance: %s: %s", conn.aspsp_name, exc)
         else:

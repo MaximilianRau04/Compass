@@ -1,5 +1,8 @@
 import base64
+import io
 import json
+import urllib.error
+import urllib.request
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
@@ -170,6 +173,30 @@ def test_expired_consent_and_its_warning(session, bank, sent):
     conn.valid_until = datetime.now(UTC) - timedelta(minutes=1)
     finance.sync(session)
     assert conn.status == "expired"
+
+
+@pytest.mark.parametrize(
+    ("answer", "status"),
+    [
+        ({"message": "JWT can not be issued in the future", "code": 401}, "active"),
+        ({"message": "Session is expired", "code": 401, "error": "EXPIRED_SESSION"}, "expired"),
+    ],
+)
+def test_only_a_lost_consent_expires_the_connection(session, bank, monkeypatch, answer, status):
+    conn = connect(session, bank)
+
+    def refuse(*args, **kwargs):
+        body = io.BytesIO(json.dumps(answer).encode())
+        raise urllib.error.HTTPError("https://bank.example", 401, "Unauthorized", {}, body)
+
+    monkeypatch.setattr(enablebanking, "token", lambda: "jwt")
+    monkeypatch.setattr(urllib.request, "urlopen", refuse)
+    monkeypatch.setattr(
+        bank, "transactions", lambda *args: enablebanking.request("GET", "/x"), raising=False
+    )
+    finance.sync(session, force=True)
+    assert conn.status == status
+    assert conn.last_error == f"Enable Banking 401: {answer['message']}"
 
 
 def test_rules_sort_old_and_new_but_not_manual(session, bank):

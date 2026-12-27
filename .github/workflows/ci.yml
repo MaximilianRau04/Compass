@@ -20,7 +20,7 @@ jobs:
         working-directory: backend
     services:
       db:
-        image: pgvector/pgvector:pg17
+        image: pgvector/pgvector:pg17-trixie
         env:
           POSTGRES_USER: compass
           POSTGRES_PASSWORD: compass

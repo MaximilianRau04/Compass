@@ -150,7 +150,7 @@ function Connections({ connections }: { connections: BankConnection[] }) {
               synced: c.last_sync_at ? new Date(c.last_sync_at).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }) : '–',
             })}
             {c.last_error && ` · ${c.last_error}`}
-            {left !== null && left <= 7 && (
+            {((left !== null && left <= 7) || c.last_error) && (
               <button type="button" onClick={() => setPicking(true)} className="ml-2 underline">
                 {t('fin.renew')}
               </button>

@@ -22,10 +22,21 @@ API = "https://api.enablebanking.com"
 TOKEN_TTL = 3600
 
 
+# Error codes that mean the user has to give a new consent. A 401 alone does not: the API also sends
+# it for a token it does not accept, e.g. when the server's clock is ahead.
+CONSENT_GONE = {
+    "EXPIRED_SESSION",
+    "CLOSED_SESSION",
+    "REVOKED_SESSION",
+    "SESSION_DOES_NOT_EXIST",
+    "WRONG_SESSION_STATUS",
+}
+
+
 class BankingError(RuntimeError):
-    def __init__(self, message: str, status: int | None = None):
+    def __init__(self, message: str, code: str | None = None):
         super().__init__(message)
-        self.status = status
+        self.consent_gone = code in CONSENT_GONE
 
 
 def configured() -> bool:
@@ -80,12 +91,14 @@ def request(method: str, path: str, body: dict | None = None, query: dict | None
             data = response.read()
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode(errors="replace")[:500]
+        code = None
         try:
             parsed = json.loads(detail)
-            detail = parsed.get("message") or parsed.get("error") or detail
+            code = parsed.get("error")
+            detail = parsed.get("message") or code or detail
         except ValueError:
             pass
-        raise BankingError(f"Enable Banking {exc.code}: {detail}", exc.code) from exc
+        raise BankingError(f"Enable Banking {exc.code}: {detail}", code) from exc
     except urllib.error.URLError as exc:
         raise BankingError(f"Enable Banking not reachable: {exc.reason}") from exc
     return json.loads(data) if data else None

@@ -24,7 +24,9 @@ x-backend: &backend
 
 services:
   db:
-    image: pgvector/pgvector:pg17
+    # With the Debian release: another one sorts text differently, which breaks the text indexes until
+    # REINDEX DATABASE and ALTER DATABASE ... REFRESH COLLATION VERSION ran in every database.
+    image: pgvector/pgvector:pg17-trixie
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER missing in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD missing in .env}
