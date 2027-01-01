@@ -120,7 +120,7 @@ function SearchBody({
     })),
     ...(found?.journal ?? []).map((entry) => ({
       key: `journal${entry.local_date}`,
-      group: 'nav.journal' as const,
+      group: 'journal.title' as const,
       title: relativeDay(entry.local_date, today, t, locale),
       detail: entry.snippet,
       run: go(`/journal?day=${entry.local_date}`),

@@ -426,6 +426,14 @@ export interface Note {
   updated_at: string
 }
 
+/** A note before the AI assistant rewrote it at `created_at`. */
+export interface NoteVersion {
+  id: number
+  title: string
+  body: string
+  created_at: string
+}
+
 export interface NoteListItem {
   id: number
   title: string

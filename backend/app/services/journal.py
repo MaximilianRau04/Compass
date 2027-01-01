@@ -1,19 +1,15 @@
-"""The journal: one entry per day with mood and energy (1 to 5) and a free text. The daily page
-bundles it with what the day held: the brief, tasks done, training, the night and the food."""
+"""The journal: one entry per day with mood and energy (1 to 5) and a free text."""
 
-from dataclasses import dataclass, field
-from datetime import date, datetime, time, timedelta
+from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.journal import JournalEntry
-from app.models.news import Brief
-from app.models.notes import Note
-from app.models.tasks import Task, TaskStatus
-from app.services import daily, embeddings
-from app.services.clock import local_today, local_tz
+from app.services import embeddings
+from app.services.clock import local_today
 from app.services.notes import snippet
 from app.services.tasks import contains
 
@@ -125,52 +121,3 @@ def search(session: Session, query: str, limit: int = 8) -> list[Found]:
                 embeddings.nearest(rest, JournalEntry.embedding, vec).limit(limit - len(found))
             )
     return [Found(entry=e, snippet=snippet(e.text, query)) for e in found]
-
-
-@dataclass
-class Day:
-    date: date
-    entry: JournalEntry | None
-    row: daily.DayRow
-    briefs: list[tuple[str, str | None, str]] = field(default_factory=list)  # kind, title, body
-    tasks_done: list[str] = field(default_factory=list)
-    notes: list[tuple[int, str]] = field(default_factory=list)  # id, title
-
-
-def day(session: Session, when: date) -> Day:
-    tz = local_tz()
-    [row] = daily.daily_rows(session, 1, when)
-    briefs = [
-        (b.kind, b.title, b.body)
-        for b in session.scalars(select(Brief).where(Brief.local_date == when).order_by(Brief.kind))
-    ]
-    start = datetime.combine(when, time.min, tzinfo=tz)
-    end = start + timedelta(days=1)
-    done = list(
-        session.scalars(
-            select(Task.title)
-            .where(
-                Task.status == TaskStatus.done,
-                Task.completed_at >= start,
-                Task.completed_at < end,
-            )
-            .order_by(Task.completed_at)
-        )
-    )
-    notes = [
-        (n.id, n.title)
-        for n in session.scalars(
-            select(Note)
-            .where(
-                Note.archived_at.is_(None),
-                or_(
-                    (Note.created_at >= start) & (Note.created_at < end),
-                    (Note.updated_at >= start) & (Note.updated_at < end),
-                ),
-            )
-            .order_by(Note.updated_at.desc())
-        )
-    ]
-    return Day(
-        date=when, entry=get(session, when), row=row, briefs=briefs, tasks_done=done, notes=notes
-    )

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from sqlalchemy import any_, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.models.notes import Note
+from app.models.notes import Note, NoteVersion
 from app.models.tasks import Area, Task
 from app.schemas.notes import NoteCreate, NoteUpdate
 from app.services import embeddings
@@ -84,6 +84,28 @@ def update_note(session: Session, note: Note, data: NoteUpdate) -> Note:
     session.flush()
     session.refresh(note)
     return note
+
+
+def rewrite(session: Session, note: Note, data: NoteUpdate) -> Note:
+    """A change by the AI assistant: like update_note, but the title and text it replaces are kept
+    as a version the user can go back to."""
+    before = NoteVersion(note_id=note.id, title=note.title, body=note.body)
+    update_note(session, note, data)
+    if (note.title, note.body) != (before.title, before.body):
+        session.add(before)
+        session.flush()
+    return note
+
+
+def versions(session: Session, note: Note) -> list[NoteVersion]:
+    """What the AI assistant replaced in the note, newest first."""
+    return list(
+        session.scalars(
+            select(NoteVersion)
+            .where(NoteVersion.note_id == note.id)
+            .order_by(NoteVersion.id.desc())
+        )
+    )
 
 
 def append(session: Session, note: Note, text: str) -> Note:

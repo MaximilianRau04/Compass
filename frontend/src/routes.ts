@@ -1,9 +1,7 @@
 import { lazy } from 'react'
 
 export const CalendarPage = lazy(() => import('./pages/Calendar').then((m) => ({ default: m.CalendarPage })))
-export const CorrelationsPage = lazy(() => import('./pages/Correlations').then((m) => ({ default: m.CorrelationsPage })))
 export const FinancePage = lazy(() => import('./pages/Finance').then((m) => ({ default: m.FinancePage })))
-export const JournalPage = lazy(() => import('./pages/Journal').then((m) => ({ default: m.JournalPage })))
 export const MailPage = lazy(() => import('./pages/Mail').then((m) => ({ default: m.MailPage })))
 export const NewsPage = lazy(() => import('./pages/News').then((m) => ({ default: m.NewsPage })))
 export const NotesPage = lazy(() => import('./pages/Notes').then((m) => ({ default: m.NotesPage })))

@@ -5,11 +5,11 @@ from typing import Annotated
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from app.mcp.core import READ, WRITE, mcp
+from app.mcp.core import IDEMPOTENT_WRITE, READ, WRITE, mcp
 from app.mcp.db import session_scope
 from app.mcp.guards import area_id_for, audited
 from app.mcp.schemas import ContextOut, NoteOut, NotesOut, note_out, note_summary_out
-from app.schemas.notes import NoteCreate
+from app.schemas.notes import NoteCreate, NoteUpdate
 from app.services import notes as note_service
 from app.services.notes import NoteError
 
@@ -98,3 +98,30 @@ def append_note(
     with audited("append_note", {"note_id": note_id, "chars": len(text)}) as session:
         note = note_service.append(session, note_service.get_note(session, note_id), text)
         return note_out(note)
+
+
+@mcp.tool(title="Correct note", annotations=IDEMPOTENT_WRITE)
+def update_note(
+    note_id: int,
+    title: Annotated[str | None, Field(min_length=1, max_length=300)] = None,
+    body: Annotated[
+        str | None,
+        Field(
+            min_length=1,
+            max_length=100_000,
+            description="The whole new text in Markdown. It replaces the old one, so start from "
+            "get_note and keep everything that is still right",
+        ),
+    ] = None,
+) -> NoteOut:
+    """Correct what is outdated or wrong in a note. Only the given fields change. Compass keeps the
+    version before, and the user can go back to it. To add something new, use append_note."""
+    given = {k: v for k, v in {"title": title, "body": body}.items() if v is not None}
+    args = {"note_id": note_id, "title": title, "chars": len(body) if body is not None else None}
+    with audited("update_note", args) as session:
+        if not given:
+            raise ToolError("Give a title or a body to change.")
+        if any(not v.strip() for v in given.values()):
+            raise ToolError("Title and body cannot be empty.")
+        note = note_service.get_note(session, note_id)
+        return note_out(note_service.rewrite(session, note, NoteUpdate(**given)))

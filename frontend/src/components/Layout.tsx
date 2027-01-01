@@ -23,14 +23,11 @@ const NAV: NavItem[] = [
   { to: '/sleep', label: 'nav.sleep', icon: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z'},
   { to: '/nutrition', label: 'nav.nutrition', icon: 'M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10M17 21V3c-2 1-3 4-3 8h3'},
   { to: '/notes', label: 'nav.notes', icon: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h5'},
-  { to: '/journal', label: 'nav.journal', icon: 'M6 3h12v18H6zM9 3v18M12 8h4M12 12h4' },
-  { to: '/correlations', label: 'nav.correlations', icon: 'M4 20h16M4 20V4M8 15h.01M11 11h.01M14 13h.01M17 7h.01' },
   { to: '/news', label: 'nav.news', icon: 'M5 4h11v16H6a1 1 0 0 1-1-1zM16 8h3v11a1 1 0 0 1-1 1h-2M8 8h5M8 12h5M8 16h3'},
   { to: '/finance', label: 'nav.finance', icon: 'M3 7h18v12H3zM3 11h18M7 15h3M16 3l-4 4-4-4'},
 ]
 const MORE_ICON = 'M5 12h.01M12 12h.01M19 12h.01'
 const PROFILE_ICON = 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0'
-const DISCOVER_PAGES = ['/journal', '/correlations']
 // On the phone the bottom bar has room for five entries: the first four pages, then "More".
 const BAR_SIZE = 4
 
@@ -65,8 +62,6 @@ function MoreMenu({ items, onSearch, onProfile }: { items: NavItem[]; onSearch: 
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
   const active = items.some((item) => isAt(pathname, item.to))
-  const discover = items.filter((item) => DISCOVER_PAGES.includes(item.to))
-  const other = items.filter((item) => !DISCOVER_PAGES.includes(item.to))
   const link = (item: NavItem) => (
     <NavLink
       key={item.to}
@@ -109,13 +104,7 @@ function MoreMenu({ items, onSearch, onProfile }: { items: NavItem[]; onSearch: 
             <SearchIcon />
             {t('search.title')}
           </button>
-          {discover.length > 0 && (
-            <div className="border-y border-rule py-1">
-              <div className="px-3 py-1 font-mono text-2xs uppercase tracking-wider text-muted">{t('nav.discover')}</div>
-              {discover.map(link)}
-            </div>
-          )}
-          {other.map(link)}
+          {items.map(link)}
           <button
             type="button"
             onClick={() => {
@@ -141,7 +130,7 @@ export function Layout() {
   const wide = pathname === '/' || pathname.startsWith('/calendar')
   const { hidden } = usePreferences()
   const shown = NAV.filter((item) => !(hidden as string[]).includes(item.to))
-  const bar = shown.filter((item) => !DISCOVER_PAGES.includes(item.to)).slice(0, BAR_SIZE)
+  const bar = shown.slice(0, BAR_SIZE)
   const [searching, setSearching] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   // /settings (linked from push messages and the search) lands here with this state; closing clears it.
@@ -228,7 +217,7 @@ export function Layout() {
           </span>
         </button>
       </nav>
-      <Search open={searching} onOpenChange={setSearching} pages={[...shown, { to: '/settings', label: 'nav.settings' }]} />
+      <Search open={searching} onOpenChange={setSearching} pages={[...shown, { to: '/journal', label: 'journal.title' }, { to: '/settings', label: 'nav.settings' }]} />
       <SettingsDialog open={settingsOpen || settingsLinked} onOpenChange={onSettingsChange} />
       <main id="main-content" className={`mx-auto w-full ${wide ? 'max-w-6xl' : 'max-w-3xl'} px-4 pt-6 pb-44 sm:px-10 sm:pt-10 sm:pb-16`}>
         <Outlet />

@@ -1,8 +1,4 @@
-import type { JournalEntry } from '../api/journal'
-
 const key = (day: string) => `compass.journalDraft.${day}`
-
-type Draft = { mood: number | null; energy: number | null; text: string; updated_at: string | null }
 
 function storage(): Storage | null {
   try {
@@ -16,31 +12,29 @@ export function clearJournalDraft(day: string) {
   try { storage()?.removeItem(key(day)) } catch { /* Storage may be full or disabled. */ }
 }
 
-export function saveJournalDraft(day: string, values: Pick<Draft, 'mood' | 'energy' | 'text'>, updated_at: string | null): boolean {
+/** Keeps an unsaved text on this device. `saved` is the stored text it started from. */
+export function saveJournalDraft(day: string, text: string, saved: string): boolean {
   try {
     const store = storage()
     if (!store) return false
-    store.setItem(key(day), JSON.stringify({ ...values, updated_at }))
+    store.setItem(key(day), JSON.stringify({ text, saved }))
     return true
   } catch { return false }
 }
 
-export function loadJournalDraft(day: string, entry: JournalEntry | null): Pick<Draft, 'mood' | 'energy' | 'text'> {
-  const current = { mood: entry?.mood ?? null, energy: entry?.energy ?? null, text: entry?.text ?? '' }
+/** The unsaved text of the day, or the saved one. A draft of an older saved text is dropped. */
+export function loadJournalDraft(day: string, saved: string): string {
   try {
     const raw = storage()?.getItem(key(day))
-    if (!raw) return current
+    if (!raw) return saved
     const draft: unknown = JSON.parse(raw)
-    if (typeof draft !== 'object' || draft === null || !('updated_at' in draft) || draft.updated_at !== (entry?.updated_at ?? null)
-      || !('mood' in draft) || !('energy' in draft) || !('text' in draft)
-      || (draft.mood !== null && (!Number.isInteger(draft.mood) || (draft.mood as number) < 1 || (draft.mood as number) > 5))
-      || (draft.energy !== null && (!Number.isInteger(draft.energy) || (draft.energy as number) < 1 || (draft.energy as number) > 5))
-      || typeof draft.text !== 'string' || draft.text.length > 20000) {
+    if (typeof draft !== 'object' || draft === null || !('saved' in draft) || draft.saved !== saved
+      || !('text' in draft) || typeof draft.text !== 'string' || draft.text.length > 20000) {
       clearJournalDraft(day)
-      return current
+      return saved
     }
-    return { mood: draft.mood as number | null, energy: draft.energy as number | null, text: draft.text }
+    return draft.text
   } catch {
-    return current
+    return saved
   }
 }

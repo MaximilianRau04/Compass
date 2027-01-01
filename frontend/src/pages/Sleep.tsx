@@ -6,6 +6,7 @@ import type { ExtraDay, HealthSummary, SleepNight, SleepNightDetail } from '../a
 import { ColumnChart, DayCurve, Hypnogram, LineChart } from '../components/charts'
 import { DataTable, Stat } from '../components/DataBlocks'
 import { HealthAnalysis } from '../components/HealthAnalysis'
+import { Relations } from '../components/Relations'
 import { SectionLabel } from '../components/Layout'
 import { ManualNights, SleepEntryButton } from '../components/SleepEntry'
 import { useI18n } from '../i18n/context'
@@ -413,6 +414,8 @@ export function SleepPage() {
             )}
           </section>
         )}
+
+        <Relations />
       </div>
     </>
   )

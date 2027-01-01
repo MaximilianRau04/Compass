@@ -32,7 +32,7 @@ function inline(text: string): ReactNode[] {
   })
 }
 
-type Block = { type: 'h'; level: number; text: string } | { type: 'ul' | 'ol'; items: string[] } | { type: 'p'; lines: string[] }
+type Block = { type: 'h'; level: number; text: string } | { type: 'ul' | 'ol'; items: string[]; start?: number } | { type: 'p'; lines: string[] }
 
 function blocks(source: string): Block[] {
   const out: Block[] = []
@@ -41,14 +41,14 @@ function blocks(source: string): Block[] {
     const last = out[out.length - 1]
     const heading = /^(#{1,4})\s+(.*)$/.exec(line)
     const bullet = /^\s*[-*•]\s+(.*)$/.exec(line)
-    const numbered = /^\s*\d+[.)]\s+(.*)$/.exec(line)
+    const numbered = /^\s*(\d+)[.)]\s+(.*)$/.exec(line)
     if (!line.trim()) out.push({ type: 'p', lines: [] })
     else if (heading) out.push({ type: 'h', level: heading[1].length, text: heading[2] })
     else if (bullet || numbered) {
       const type = bullet ? 'ul' : 'ol'
-      const text = (bullet ?? numbered)![1]
+      const text = bullet ? bullet[1] : numbered![2]
       if (last?.type === type) last.items.push(text)
-      else out.push({ type, items: [text] })
+      else out.push({ type, items: [text], start: numbered ? Number(numbered[1]) : undefined })
     } else if (last?.type === 'p') last.lines.push(line)
     else out.push({ type: 'p', lines: [line] })
   }
@@ -80,7 +80,7 @@ export function Markdown({ text, className = '' }: { text: string; className?: s
         }
         const List = block.type
         return (
-          <List key={i} className={`space-y-1 pl-5 ${block.type === 'ul' ? 'list-disc marker:text-brass' : 'list-decimal marker:text-muted'}`}>
+          <List key={i} start={block.start} className={`space-y-1 pl-5 ${block.type === 'ul' ? 'list-disc marker:text-brass' : 'list-decimal marker:text-muted'}`}>
             {block.items.map((item, j) => (
               <li key={j}>{inline(item)}</li>
             ))}

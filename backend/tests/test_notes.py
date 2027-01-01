@@ -190,3 +190,32 @@ def test_search_stems_english_words_too(session):
     assert set(titles(note_service.search(session, query="running"))) == both
     # Needs the English stem in the stored words, not only in the query.
     assert set(titles(note_service.search(session, query="runs"))) == both
+
+
+@pytest.mark.anyio
+async def test_ai_corrections_keep_the_version_before(mcp_client, client, session):
+    note = new(session, "Über mich", "7. Semester\n\nMag Tee", tags=["kontext"], pinned=True)
+    versions = f"/api/notes/{note.id}/versions"
+
+    body = "8. Semester\n\nMag Tee"
+    out = await call(mcp_client, "update_note", note_id=note.id, body=body)
+    assert (out["title"], out["body"]) == ("Über mich", body)
+    assert out["tags"] == ["kontext"] and out["pinned"] is True
+    # The same call again changes nothing, so there is nothing more to keep.
+    await call(mcp_client, "update_note", note_id=note.id, body=body)
+    assert [v["body"] for v in client.get(versions).json()] == ["7. Semester\n\nMag Tee"]
+
+    await call(mcp_client, "update_note", note_id=note.id, title="Profil")
+    assert [(v["title"], v["body"]) for v in client.get(versions).json()] == [
+        ("Über mich", body),
+        ("Über mich", "7. Semester\n\nMag Tee"),
+    ]
+    # The user's own edits are theirs: no version.
+    client.patch(f"/api/notes/{note.id}", json={"body": "Neu"})
+    assert len(client.get(versions).json()) == 2
+    assert client.get("/api/notes/99999/versions").status_code == 404
+
+    for args in ({}, {"body": "  "}, {"title": " "}):
+        result = await mcp_client.call_tool("update_note", {"note_id": note.id, **args})
+        assert result.is_error
+    assert note_service.get_note(session, note.id).body == "Neu"

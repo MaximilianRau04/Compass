@@ -19,7 +19,7 @@ from app.models.integrations import IntegrationState
 from app.models.journal import JournalEntry
 from app.models.mail import Email
 from app.models.news import Brief, NewsInterest, NewsItem
-from app.models.notes import Note
+from app.models.notes import Note, NoteVersion
 from app.models.nutrition import BodyMeasurement, BodyWeight, Goal, NutritionMeal
 from app.models.oauth import AuditLog, OAuthClient, OAuthCode, OAuthRequest, OAuthToken
 from app.models.push import PushSent, PushSubscription
@@ -66,6 +66,7 @@ __all__ = [
     "NewsInterest",
     "NewsItem",
     "Note",
+    "NoteVersion",
     "NutritionMeal",
     "OAuthClient",
     "OAuthCode",

@@ -1,48 +1,18 @@
-from datetime import date, timedelta
-from typing import Annotated
+from datetime import date
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, status
 
 from app.api.deps import SessionDep
-from app.schemas.journal import (
-    JournalBrief,
-    JournalDayRead,
-    JournalNote,
-    JournalRead,
-    JournalWrite,
-)
+from app.schemas.journal import JournalRead, JournalWrite
 from app.services import journal
-from app.services.clock import local_today
 
 router = APIRouter(prefix="/journal", tags=["journal"])
 
 
-@router.get("", response_model=list[JournalRead])
-def list_entries(session: SessionDep, days: Annotated[int, Query(ge=1, le=366)] = 30):
-    """Entries of the last `days` days, newest first."""
-    today = local_today()
-    return journal.entries(session, today - timedelta(days=days - 1), today)
-
-
-@router.get("/{day}", response_model=JournalDayRead)
+@router.get("/{day}", response_model=JournalRead | None)
 def get_day(day: date, session: SessionDep):
-    """The entry of a day together with what the day held."""
-    d = journal.day(session, day)
-    r = d.row
-    return JournalDayRead(
-        date=d.date,
-        entry=JournalRead.model_validate(d.entry) if d.entry else None,
-        briefs=[JournalBrief(kind=k, title=t, body=b) for k, t, b in d.briefs],
-        tasks_done=d.tasks_done,
-        notes=[JournalNote(id=i, title=title) for i, title in d.notes],
-        training=r.training,
-        asleep_minutes=r.asleep_minutes,
-        steps=r.steps,
-        resting_hr=r.resting_hr,
-        kcal=r.kcal,
-        protein_g=r.protein_g,
-        weight_kg=r.weight_kg,
-    )
+    """The entry of a day, null without one."""
+    return journal.get(session, day)
 
 
 @router.put("/{day}", response_model=JournalRead | None)

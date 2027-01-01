@@ -77,12 +77,13 @@ export function NotesPage() {
 
   return (
     <>
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
+      <header className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <h1 className={pageTitle}>{t('notes.title')}</h1>
         <button type="button" onClick={() => setOpen('new')} className={button('primary')}>
           {t('notes.new')}
         </button>
       </header>
+      <p className="mb-6 max-w-2xl text-sm leading-relaxed text-muted">{t('notes.hint')}</p>
 
       <input
         type="search"
@@ -141,7 +142,6 @@ export function NotesPage() {
             </ul>
           </section>
         )}
-        <p className="max-w-xl text-sm text-muted">{t('notes.hint')}</p>
       </div>
 
       <NoteSheet noteId={open} initial={open === 'new' && areaId ? { area_id: areaId } : undefined} onClose={() => setOpen(null)} />

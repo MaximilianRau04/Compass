@@ -12,45 +12,29 @@ export interface JournalEntry {
   updated_at: string | null
 }
 
-export interface JournalDay {
-  date: string
-  entry: JournalEntry | null
-  briefs: { kind: string; title: string | null; body: string }[]
-  tasks_done: string[]
-  notes: { id: number; title: string }[]
-  training: string[]
-  asleep_minutes: number | null
-  steps: number | null
-  resting_hr: number | null
-  kcal: number | null
-  protein_g: number | null
-  weight_kg: number | null
-}
-
 export interface JournalWrite {
   mood?: number | null
   energy?: number | null
   text?: string | null
 }
 
-export function useJournalDay(day: string, enabled = true) {
-  return useQuery({ queryKey: ['journal', 'day', day], queryFn: () => api<JournalDay>(`/journal/${day}`), enabled })
-}
-
-export function useJournal(days = 30) {
-  return useQuery({ queryKey: ['journal', 'list', days], queryFn: () => api<JournalEntry[]>(`/journal?days=${days}`) })
+export function useJournalDay(day: string) {
+  return useQuery({ queryKey: ['journal', 'day', day], queryFn: () => api<JournalEntry | null>(`/journal/${day}`) })
 }
 
 export function useSaveJournal() {
   const client = useQueryClient()
   return useMutation({
+    // One after the other: two quick taps on a new day would both try to create its entry.
+    scope: { id: 'journal' },
     // null: the day has no entry (nothing left in it).
     mutationFn: ({ day, data }: { day: string; data: JournalWrite }) => put<JournalEntry | null>(`/journal/${day}`, data),
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ['journal'] })
       void client.invalidateQueries({ queryKey: ['habits'] })
       void client.invalidateQueries({ queryKey: ['correlations'] })
       void client.invalidateQueries({ queryKey: ['today'] })
+      // Pending until the day is read again, so a tapped value does not flicker back.
+      return client.invalidateQueries({ queryKey: ['journal'] })
     },
   })
 }

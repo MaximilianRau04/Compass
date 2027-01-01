@@ -8059,6 +8059,137 @@
    },
    "title": "Training summary"
   },
+  "update_note": {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Correct what is outdated or wrong in a note. Only the given fields change. Compass keeps the\nversion before, and the user can go back to it. To add something new, use append_note.",
+   "inputSchema": {
+    "properties": {
+     "body": {
+      "anyOf": [
+       {
+        "maxLength": 100000,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "The whole new text in Markdown. It replaces the old one, so start from get_note and keep everything that is still right",
+      "title": "Body"
+     },
+     "note_id": {
+      "title": "Note Id",
+      "type": "integer"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Title"
+     }
+    },
+    "required": [
+     "note_id"
+    ],
+    "title": "update_noteArguments",
+    "type": "object"
+   },
+   "name": "update_note",
+   "outputSchema": {
+    "properties": {
+     "archived": {
+      "title": "Archived",
+      "type": "boolean"
+     },
+     "area": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Area"
+     },
+     "body": {
+      "description": "Markdown",
+      "title": "Body",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "pinned": {
+      "title": "Pinned",
+      "type": "boolean"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "tags": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Tags",
+      "type": "array"
+     },
+     "task_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Task the note belongs to",
+      "title": "Task Id"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "updated": {
+      "description": "Local time, YYYY-MM-DD HH:MM",
+      "title": "Updated",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "body",
+     "area",
+     "tags",
+     "pinned",
+     "archived",
+     "task_id",
+     "source",
+     "updated"
+    ],
+    "title": "NoteOut",
+    "type": "object"
+   },
+   "title": "Correct note"
+  },
   "update_task": {
    "annotations": {
     "destructiveHint": false,

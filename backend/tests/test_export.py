@@ -267,6 +267,7 @@ EXPORTED = {
         "created_at",
         "updated_at",
     ],  # noqa: E501
+    "note_versions": ["id", "note_id", "title", "body", "created_at"],
     "task_events": ["id", "task_id", "type", "actor", "payload", "created_at"],
 }
 

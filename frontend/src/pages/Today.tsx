@@ -1,7 +1,6 @@
 import { type CSSProperties, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 
-import { useJournalDay } from '../api/journal'
 import { useMailOverview } from '../api/mail'
 import { useBriefs, useNewsOverview, useTodayBrief } from '../api/news'
 import { useNutritionSummary } from '../api/nutrition'
@@ -15,6 +14,7 @@ import { CompassDial } from '../components/CompassDial'
 import { CourseLine } from '../components/CourseLine'
 import { EventItem } from '../components/EventItem'
 import { Habits } from '../components/Habits'
+import { JournalFields, JournalSheet } from '../components/Journal'
 import { SectionLabel } from '../components/Layout'
 import { Markdown } from '../components/Markdown'
 import { MoveTask } from '../components/MoveTask'
@@ -124,20 +124,15 @@ function PlannedWorkouts() {
   )
 }
 
-/** In the evening: a link to today's journal entry, or its mood and energy once written. */
-function JournalPrompt({ today }: { today: string }) {
+/** In the evening: mood, energy and an optional text for the day. */
+function JournalCard({ today }: { today: string }) {
   const { t } = useI18n()
-  const evening = useDeviceNow().getHours() >= 18
-  const day = useJournalDay(today, evening)
-  if (!evening || !day.data) return null
-  const entry = day.data.entry
+  if (useDeviceNow().getHours() < 18) return null
   return (
-    <Link to="/journal" className="rise flex items-baseline gap-3 rounded-lg border border-rule px-4 py-3 hover:border-ink" style={{ '--i': 2 } as CSSProperties}>
-      <span aria-hidden className="text-brass">✎</span>
-      <span className={entry ? 'text-muted' : 'font-medium'}>
-        {entry ? t('today.journalDone', { mood: entry.mood ?? '–', energy: entry.energy ?? '–' }) : t('today.journal')}
-      </span>
-    </Link>
+    <section className="rise rounded-lg border border-rule bg-paper-raised px-4 py-3" style={{ '--i': 2 } as CSSProperties}>
+      <h2 className="mb-3 font-medium">{t('journal.text')}</h2>
+      <JournalFields day={today} />
+    </section>
   )
 }
 
@@ -237,7 +232,7 @@ export function TodayPage() {
   const news = useNewsOverview()
   const setup = useSetup()
   const [openId, setOpenId] = useState<number | null>(null)
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const deviceDay = toIsoDate(useDeviceNow())
 
   if (setup.data?.first_run) return <Navigate to="/welcome" replace />
@@ -251,6 +246,8 @@ export function TodayPage() {
   const onOpenTask = (task: Task) => setOpenId(task.id)
 
   const today = data.today
+  const journal = params.get('journal')
+  const journalDay = journal && (/^\d{4}-\d{2}-\d{2}$/.test(journal) ? journal : today)
   const { weekday, date } = longDate(today, locale)
   const active = data.overdue.length + data.due_today.length + data.scheduled.length
   const sections: { key: string; label: MessageKey; tasks: Task[]; tone?: 'signal' }[] = [
@@ -304,7 +301,7 @@ export function TodayPage() {
           <Bedtime />
           <ReadinessCard />
           <PlannedWorkouts />
-          <JournalPrompt today={today} />
+          <JournalCard today={today} />
           <DailyBrief brief={brief.data} />
           <OtherBriefs briefs={briefs.data} weekly={weekly.data?.[0]} today={today} />
 
@@ -363,6 +360,7 @@ export function TodayPage() {
         </div>
       </div>
 
+      <JournalSheet day={journalDay} today={today} onDay={(day) => setParams({ journal: day }, { replace: true })} onClose={() => setParams({}, { replace: true })} />
       <TaskSheet task={openTask} onClose={() => setOpenId(null)} />
     </>
   )

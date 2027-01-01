@@ -61,6 +61,17 @@ class NoteRead(BaseModel):
     updated_at: datetime
 
 
+class NoteVersionRead(BaseModel):
+    """A note before the AI assistant rewrote it at created_at."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    body: str
+    created_at: datetime
+
+
 class NoteListItem(BaseModel):
     id: int
     title: str

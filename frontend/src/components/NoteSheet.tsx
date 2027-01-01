@@ -2,10 +2,11 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
-import { useCreateNote, useNote, useUpdateNote } from '../api/notes'
+import { useCreateNote, useNote, useNoteVersions, useUpdateNote } from '../api/notes'
 import { useAreas } from '../api/tasks'
-import type { Note, NoteDraft } from '../api/types'
+import type { Note, NoteDraft, NoteVersion } from '../api/types'
 import { useI18n } from '../i18n/context'
+import { AREA_TEXT } from '../lib/format'
 import { button, overlay } from '../lib/ui'
 import { ConfirmDialog } from './ConfirmDialog'
 import { Markdown } from './Markdown'
@@ -59,6 +60,33 @@ export function NoteSheet({ noteId, initial, onClose }: { noteId: number | 'new'
   )
 }
 
+/** What the AI assistant replaced in the note; taking a version over opens it for editing. */
+function Versions({ noteId, onUse }: { noteId: number; onUse: (version: NoteVersion) => void }) {
+  const { t, locale } = useI18n()
+  const versions = useNoteVersions(noteId)
+  if (versions.error) return <p className="text-sm text-signal" role="alert">{versions.error.message}</p>
+  if (!versions.data?.length) return null
+  return (
+    <details className="border-t border-rule pt-3">
+      <summary className="cursor-pointer text-sm text-muted hover:text-ink">{t('notes.versions', { n: versions.data.length })}</summary>
+      <ul className="mt-2 space-y-2">
+        {versions.data.map((version) => (
+          <li key={version.id}>
+            <details className="rounded-md border border-rule px-3 py-2">
+              <summary className="cursor-pointer text-sm">
+                {t('notes.versionUntil', { date: new Date(version.created_at).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }) })}
+              </summary>
+              <p className="mt-2 font-semibold">{version.title}</p>
+              <Markdown text={version.body} className="mt-1 text-input" />
+              <button type="button" onClick={() => onUse(version)} className={`${button('secondary', 'sm')} mt-3`}>{t('notes.useVersion')}</button>
+            </details>
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
 function NoteForm({ note, initial, onClose, onRequestClose, onDirtyChange }: { note: Note | null; initial?: Partial<Note>; onClose: () => void; onRequestClose: () => void; onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useI18n()
   const areas = useAreas()
@@ -98,75 +126,76 @@ function NoteForm({ note, initial, onClose, onRequestClose, onDirtyChange }: { n
       }}
       className="space-y-4"
     >
-      <Dialog.Title className="sr-only">{note ? t('notes.edit') : t('notes.new')}</Dialog.Title>
-      <textarea
-        value={draft.title}
-        onChange={(e) => set('title', e.target.value)}
-        rows={1}
-        required
-        placeholder={t('notes.titlePlaceholder')}
-        aria-label={t('notes.titleField')}
-        className="w-full resize-none rounded-md bg-transparent font-display text-2xl leading-tight font-semibold placeholder:text-muted/60 focus-visible:outline-none"
-      />
-
-      <div>
-        <div className="mb-1 flex items-center justify-between">
-          <span className={label}>{t('notes.body')}</span>
-          <span className="flex gap-1 text-data">
-            {[false, true].map((edit) => (
-              <button
-                key={String(edit)}
-                type="button"
-                aria-pressed={editing === edit}
-                onClick={() => setEditing(edit)}
-                className={['rounded px-2 py-0.5', editing === edit ? 'bg-ink text-paper' : 'text-muted hover:text-ink'].join(' ')}
-              >
-                {edit ? t('notes.write') : t('notes.preview')}
-              </button>
-            ))}
-          </span>
-        </div>
-        {editing ? (
+      {editing ? (
+        <>
+          <Dialog.Title className="sr-only">{note ? t('notes.edit') : t('notes.new')}</Dialog.Title>
+          <textarea
+            value={draft.title}
+            onChange={(e) => set('title', e.target.value)}
+            rows={1}
+            required
+            placeholder={t('notes.titlePlaceholder')}
+            aria-label={t('notes.titleField')}
+            className="w-full resize-none rounded-md bg-transparent font-display text-2xl leading-tight font-semibold placeholder:text-muted/60 focus-visible:outline-none"
+          />
           <textarea
             value={draft.body}
             onChange={(e) => set('body', e.target.value)}
-            rows={12}
+            rows={14}
             placeholder={t('notes.bodyPlaceholder')}
             aria-label={t('notes.body')}
             className={`${field} font-mono text-label leading-relaxed`}
           />
-        ) : draft.body.trim() ? (
-          <Markdown text={draft.body} className="rounded-md border border-rule bg-paper px-3 py-2 text-input" />
-        ) : (
-          <p className="rounded-md border border-dashed border-rule px-3 py-6 text-center text-sm text-muted">{t('notes.emptyBody')}</p>
-        )}
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className={label} htmlFor="note-area">
-            {t('sheet.area')}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={label} htmlFor="note-area">
+                {t('sheet.area')}
+              </label>
+              <select id="note-area" value={draft.area_id} onChange={(e) => set('area_id', e.target.value)} className={field}>
+                <option value="">{t('sheet.areaNone')}</option>
+                {areas.data?.map((area) => (
+                  <option key={area.id} value={area.id}>
+                    {area.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={label} htmlFor="note-tags">
+                {t('sheet.tags')}
+              </label>
+              <input id="note-tags" value={draft.tags} onChange={(e) => set('tags', e.target.value)} placeholder="#idee #kontext" className={field} />
+            </div>
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={draft.pinned} onChange={(e) => set('pinned', e.target.checked)} className="accent-brass" />
+            {t('notes.pin')}
           </label>
-          <select id="note-area" value={draft.area_id} onChange={(e) => set('area_id', e.target.value)} className={field}>
-            <option value="">{t('sheet.areaNone')}</option>
-            {areas.data?.map((area) => (
-              <option key={area.id} value={area.id}>
-                {area.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className={label} htmlFor="note-tags">
-            {t('sheet.tags')}
-          </label>
-          <input id="note-tags" value={draft.tags} onChange={(e) => set('tags', e.target.value)} placeholder="#idee #kontext" className={field} />
-        </div>
-      </div>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={draft.pinned} onChange={(e) => set('pinned', e.target.checked)} className="accent-brass" />
-        {t('notes.pin')}
-      </label>
+        </>
+      ) : (
+        <>
+          <Dialog.Title className="font-display text-2xl leading-tight font-semibold">{draft.title}</Dialog.Title>
+          {note && (note.area || note.tags.length > 0 || note.source !== 'manual') && (
+            <p className="flex flex-wrap gap-x-2 font-mono text-2xs text-muted">
+              {note.area && <span className={AREA_TEXT[note.area.color]}>{note.area.name}</span>}
+              {note.tags.map((tag) => (
+                <span key={tag}>#{tag}</span>
+              ))}
+              {note.source !== 'manual' && <span>{t(`notes.source.${note.source}`)}</span>}
+            </p>
+          )}
+          <Markdown text={draft.body} className="text-input" />
+          {note && (
+            <Versions
+              noteId={note.id}
+              onUse={({ title, body }) => {
+                setDraft((d) => ({ ...d, title, body }))
+                setEditing(true)
+              }}
+            />
+          )}
+        </>
+      )}
 
       <div className="flex items-center gap-2 pt-1">
         {note && (
@@ -181,16 +210,20 @@ function NoteForm({ note, initial, onClose, onRequestClose, onDirtyChange }: { n
             {note.archived ? t('notes.restore') : t('notes.archive')}
           </button>
         )}
-        {note && note.source !== 'manual' && <span className="font-mono text-2xs text-muted">{t(`notes.source.${note.source}`)}</span>}
         <span className="flex-1" />
         <button type="button" onClick={onRequestClose} className={button('quiet')}>{t('sheet.close')}</button>
-        <button
-          type="submit"
-          disabled={!dirty || busy || !draft.title.trim()}
-          className={`${button('primary')} font-display font-semibold tracking-wide uppercase`}
-        >
-          {t('sheet.save')}
-        </button>
+        {editing ? (
+          <button
+            key="save"
+            type="submit"
+            disabled={!dirty || busy || !draft.title.trim()}
+            className={`${button('primary')} font-display font-semibold tracking-wide uppercase`}
+          >
+            {t('sheet.save')}
+          </button>
+        ) : (
+          <button key="edit" type="button" onClick={() => setEditing(true)} className={button('primary')}>{t('notes.editButton')}</button>
+        )}
       </div>
     </form>
   )

@@ -24,7 +24,8 @@ The screenshots show made-up data.
   view. Deadlines from a learning platform's calendar become tasks.
 - **Today:** the day as a course line from waking up to the evening, events, due and planned tasks,
   important mails, the daily brief and live health tiles.
-- **Notes:** a small knowledge base with tags and full text search; links and text can be shared into it
+- **Knowledge:** notes about you and your projects that the AI assistant reads, adds to and corrects (the
+  version it replaced is kept), with tags and full text search; links and text can be shared into it
   from the phone. Optionally, notes and journal entries are also found by meaning (pgvector with an
   embedding model from Ollama or any OpenAI-compatible endpoint, see `EMBEDDING_URL` in `.env.example`).
 - **Readiness:** a score from 0 to 100 on the Today page and in `get_today`, by fixed rules from last
@@ -32,11 +33,11 @@ The screenshots show made-up data.
   days, with the reasons that took points off.
 - **Habits:** daily checks with a streak and the last two weeks on the Today page, ticked by hand (also for yesterday)
   or by Compass from the data (steps goal, protein goal, enough sleep, a journal entry).
-- **Journal:** one page per day with mood and energy (1 to 5) and a text, next to the day's sleep,
-  steps, food, training, completed tasks and briefs.
-- **Relations:** how closely two daily values go together (sleep and mood, training volume and the
-  resting heart rate the day after, calories and weight …), as Pearson's r over the days with both
-  values and a scatter chart; below 10 days there is no r.
+- **Journal:** in the evening the Today page asks for mood and energy (1 to 5) and an optional text;
+  other days open from the search.
+- **Relations:** the Health page names up to three daily values that clearly go together (sleep and
+  mood, training volume and the resting heart rate the day after, calories and weight …), by
+  Pearson's r over the last 90 days, with a scatter chart; below 10 days there is no r.
 - **Health:** sleep with stages, sleep rhythm, resting heart rate, steps and zone 2 minutes from Health
   Connect, plus the latest bedtime before the next day's first appointment.
 - **Training:** strength training log with double progression, imports from Gym Day (Strong and Hevy
@@ -281,7 +282,7 @@ same way. [docs/deploy.md](docs/deploy.md#chat-with-a-local-model-or-an-api-key)
 |---|---|
 | Tasks | `get_today`, `get_deadlines`, `list_tasks`, `completed_tasks`, `get_task`, `list_areas`, `add_task`, `quick_add`, `update_task`, `add_task_note` (a dated paragraph in the notes), `complete_task` |
 | Calendar | `get_calendar` |
-| Notes | `search_notes`, `get_note`, `get_context`, `add_note`, `append_note` |
+| Notes | `search_notes`, `get_note`, `get_context`, `add_note`, `append_note`, `update_note` (corrects a note, the version before is kept) |
 | Journal | `get_journal`, `write_journal` (appends to the day's text) |
 | Training | `training_summary`, `get_training_session`, `exercise_progress`, `progression_suggestions` |
 | Habits | `list_habits`, `check_habit` |

@@ -70,6 +70,7 @@ async def test_tools_are_listed_with_annotations(client):
         "get_context",
         "add_note",
         "append_note",
+        "update_note",
         "progression_suggestions",
         "body_trend",
         "log_body_metric",

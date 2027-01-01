@@ -4,7 +4,15 @@ from fastapi import APIRouter, HTTPException, Query, status
 
 from app.api.deps import SessionDep
 from app.models.notes import Note
-from app.schemas.notes import NoteCreate, NoteListItem, NoteRead, NoteUpdate, QuickNote, TagCount
+from app.schemas.notes import (
+    NoteCreate,
+    NoteListItem,
+    NoteRead,
+    NoteUpdate,
+    NoteVersionRead,
+    QuickNote,
+    TagCount,
+)
 from app.schemas.tasks import AreaRead
 from app.services import notes as note_service
 from app.services.notes import NoteError
@@ -73,6 +81,12 @@ def tags(session: SessionDep):
 @router.get("/{note_id}", response_model=NoteRead)
 def get_note(note_id: int, session: SessionDep):
     return read(_get(session, note_id))
+
+
+@router.get("/{note_id}/versions", response_model=list[NoteVersionRead])
+def note_versions(note_id: int, session: SessionDep):
+    """What the AI assistant replaced in the note, newest first."""
+    return note_service.versions(session, _get(session, note_id))
 
 
 @router.post("", response_model=NoteRead, status_code=status.HTTP_201_CREATED)

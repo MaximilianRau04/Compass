@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api, patch, post } from './client'
-import type { Note, NoteDraft, NoteListItem } from './types'
+import type { Note, NoteDraft, NoteListItem, NoteVersion } from './types'
 
 export interface NoteFilters {
   q?: string
@@ -28,6 +28,10 @@ export function useNotes(filters: NoteFilters, enabled = true) {
 
 export function useNote(id: number | null) {
   return useQuery({ queryKey: ['notes', 'one', id], queryFn: () => api<Note>(`/notes/${id}`), enabled: id !== null })
+}
+
+export function useNoteVersions(id: number) {
+  return useQuery({ queryKey: ['notes', 'versions', id], queryFn: () => api<NoteVersion[]>(`/notes/${id}/versions`) })
 }
 
 export function useNoteTags() {

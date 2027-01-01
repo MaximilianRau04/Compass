@@ -9,6 +9,7 @@ from sqlalchemy import (
     Index,
     String,
     Text,
+    func,
     text,
 )
 from sqlalchemy.dialects.postgresql import TSVECTOR
@@ -62,3 +63,15 @@ class Note(TimestampMixin, Base):
     embedding: Mapped[list[float] | None] = mapped_column(Vector, nullable=True)
 
     area: Mapped[Area | None] = relationship(lazy="joined")
+
+
+class NoteVersion(Base):
+    """Title and text of a note as they were before the AI assistant rewrote them."""
+
+    __tablename__ = "note_versions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    note_id: Mapped[int] = mapped_column(ForeignKey("notes.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(300))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

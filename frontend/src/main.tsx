@@ -8,7 +8,7 @@ import { Toaster } from 'sonner'
 
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Layout } from './components/Layout'
-import { LegacyRedirect } from './components/LegacyRedirect'
+import { JournalRedirect, LegacyRedirect } from './components/LegacyRedirect'
 import { I18nProvider } from './i18n/I18nProvider'
 import { LEGACY_PATHS } from './lib/legacy'
 import { initPreferences, openStartPage } from './lib/preferences'
@@ -17,9 +17,7 @@ import { persistOptions, queryClient } from './lib/queryCache'
 import { TodayPage } from './pages/Today'
 import {
   CalendarPage,
-  CorrelationsPage,
   FinancePage,
-  JournalPage,
   MailPage,
   NewsPage,
   NotesPage,
@@ -51,8 +49,7 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="mail" element={<MailPage />} />
                   <Route path="news" element={<NewsPage />} />
                   <Route path="notes" element={<NotesPage />} />
-                  <Route path="journal" element={<JournalPage />} />
-                  <Route path="correlations" element={<CorrelationsPage />} />
+                  <Route path="journal" element={<JournalRedirect />} />
                   <Route path="training" element={<TrainingPage />} />
                   <Route path="training/log" element={<WorkoutLogPage />} />
                   <Route path="sleep" element={<SleepPage />} />
